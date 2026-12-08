@@ -2006,11 +2006,11 @@ function targetProgramLabel(){
 function viewTryoutList(){
   const target=activeProgram();
   const targetActive=TF==='target';
-  const list=TRYOUTS.filter(t=>targetActive?tryoutMatchesTarget(t,target):(TF==='all'||TF==='tka'?String(t.jalur).toLowerCase()===TF:t.jalur===TF||(TF==='free'&&t.access==='free')));
+  const list=TRYOUTS.filter(t=>targetActive?tryoutMatchesTarget(t,target):(TF==='all'?true:TF==='free'?t.access==='free':String(t.jalur||'').toLowerCase()===TF));
   mount(shell('tryout',`
     <div class="pageHead"><h1>Tryout</h1><p>Simulasi dengan timer dan navigasi soal seperti ujian sungguhan. Skor dan pembahasan langsung tersedia setelah selesai.</p></div>
     ${DATA.inprogress?`<div class="card row between wrapflex mb16" ><div><b>Ada tryout yang belum selesai</b><div class="muted small">${esc(TRYOUTS.find(x=>x.id===DATA.inprogress.tid)?.title||'Tryout')}</div></div><a class="btn btn-yellow btn-sm" href="#/tryout/${DATA.inprogress.tid}/kerjakan">Lanjutkan</a></div>`:''}
-    <div class="seg mb16" role="tablist">${[['all','Semua'],['free','Gratis'],['utbk','UTBK-SNBT'],['mandiri','Mandiri PTN'],['kedinasan','Kedinasan'],...(target?[['target',target.name.replace(/^Ujian\s+/,'')]]:[]),['tka','TKA']].map(([k,l])=>`<button role="tab" class="${TF===k?'on':''}" data-act="tf" data-v="${k}">${esc(l)}</button>`).join('')}</div>
+    <div class="seg mb16" role="tablist">${[['all','Semua'],['free','Gratis'],['utbk','UTBK-SNBT'],['tka','TKA'],['mandiri','Mandiri PTN'],['kedinasan','Kedinasan'],...(target?[['target',target.name.replace(/^Ujian\s+/,'')]]:[])].map(([k,l])=>`<button role="tab" class="${TF===k?'on':''}" data-act="tf" data-v="${k}">${esc(l)}</button>`).join('')}</div>
     <section class="card mb16"><div class="row between wrapflex"><div><h3>Timeline tryout</h3><p class="muted small" style="margin:4px 0 0">Setiap tryout dapat dijadwalkan dari tanggal buka hingga tanggal tutup. Tryout gratis wajib mengunggah bukti mengikuti syarat promosi sebelum mulai.</p></div><span class="chip y">Akses di luar timeline = Premium</span></div><div class="grid g3 mt16">${TRYOUTS.filter(t=>t.access==='free').map(t=>`<div style="border-left:3px solid var(--yellow);padding-left:12px"><b>${esc(tryoutDisplayTitle(t))}</b><div class="muted small mt8">${timelineLabel(t)}</div><div class="small mt8">${inTryoutTimeline(t)?'<span class="chip ok">Sedang dibuka</span>':'<span class="chip">Timeline selesai</span>'}</div></div>`).join('')}</div></section>
     ${list.length?`<div class="grid g3">${list.map(tryoutCard).join('')}</div>`:'<div class="empty">Belum ada tryout untuk filter ini.</div>'}`));
 }
@@ -3417,7 +3417,7 @@ function openBlogPost(index){const posts=BLOG_FILTER==='Semua'?BLOG_POSTS:BLOG_P
 /* ===== TRYOUT TKA TANPA LOGIN MELALUI TOKEN ===== */
 let TKA_ACTIVE_SESSION=null;let TKA_TIMER_INTERVAL=null;let TKA_PENDING_TOKEN=null;let TKA_PENDING_TRYOUT=null;
 async function loadTkaQuestions(tryoutId){
-  const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,image_url').eq('tryout_id',tryoutId).eq('active',true).order('id',{ascending:true});
+  const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,image_url').eq('tryout_id',tryoutId).eq('active',true).eq('kind','tryout').order('id',{ascending:true});
   if(error) throw error;
   return (Array.isArray(data)?data:[]).map(q=>({...q,options:Array.isArray(q.options)?q.options:(q.options&&Array.isArray(q.options.choices)?q.options.choices:Object.values(q.options||{}).filter((v)=>typeof v==='string'))}));
 }
@@ -3436,24 +3436,25 @@ async function viewTkaToken(tryoutId){
     return mount(shell('tryout',`<section class="card" style="max-width:620px;margin:32px auto;text-align:center"><span class="chip y">TKA</span><h2 class="mt12">Belum ada tryout TKA</h2><p class="muted">Tryout TKA akan muncul di sini setelah admin menambahkannya.</p><a class="btn btn-ghost mt16" href="#/tryout">Kembali ke tryout</a></section>`));
   }
   TKA_PENDING_TRYOUT=t;
-  mount(shell('tryout',`<div class="pageHead"><span class="chip y">COGNERA · TKA</span><h1>${esc(t.title)}</h1><p>Masukkan token untuk membuka tryout. Setelah token valid, barulah data peserta diminta.</p></div><section class="card" style="max-width:620px;margin:0 auto"><div class="muted small mb12">${tryoutQids(t).length||'—'} soal · ${tryoutMinutes(t)} menit · Akses khusus token</div><form id="tkaTokenForm" class="grid" style="gap:14px"><label class="field"><span>Token TKA</span><input class="input" name="token" minlength="8" maxlength="64" autocomplete="off" required placeholder="Contoh: TKA-XXXXXXXX"></label><button class="btn btn-yellow" type="submit" id="tkaTokenBtn">Verifikasi token</button><div id="tkaTokenMessage" class="muted small" role="status"></div></form></section>`));
+  mount(shell('tryout',`<div class="pageHead"><span class="chip y">COGNERA · TKA</span><h1>${esc(t.title)}</h1><p>Masukkan token untuk membuka tryout. Setelah token valid, barulah data peserta diminta.</p></div><section class="card" style="max-width:620px;margin:0 auto"><div class="muted small mb12">${tryoutQids(t).length||'—'} soal · ${tryoutMinutes(t)} menit · Akses khusus token</div><form id="tkaTokenForm" class="grid" style="gap:14px"><label class="field"><span>Kode akses</span><div class="row" style="gap:10px;align-items:center"><span class="chip y" style="font-weight:900;letter-spacing:1px;padding:12px 14px">CGNR</span><input class="input" name="token" minlength="4" maxlength="4" pattern="[A-HJ-NP-Z2-9]{4}" autocapitalize="characters" autocomplete="off" required placeholder="AB7K" style="text-transform:uppercase;letter-spacing:.18em;font-weight:800"></div><small class="muted">Masukkan 4 karakter kode akses. CGNR adalah label, bukan bagian kode.</small></label><button class="btn btn-yellow" type="submit" id="tkaTokenBtn">Verifikasi token</button><div id="tkaTokenMessage" class="muted small" role="status"></div></form></section>`));
   const form=document.querySelector('#tkaTokenForm');
   form.onsubmit=async e=>{
     e.preventDefault();const token=form.elements.token.value.trim().toUpperCase(),btn=document.querySelector('#tkaTokenBtn');
+    if(!/^[A-HJ-NP-Z2-9]{4}$/.test(token)){const m=document.querySelector('#tkaTokenMessage');if(m)m.textContent='Kode akses harus tepat 4 karakter: huruf kapital atau angka.';return;}
     btn.disabled=true;btn.textContent='Memeriksa token…';
     try{
       const {data,error}=await SB.rpc('validate_tka_token',{p_token:token,p_tryout_id:String(t.id)});
-      if(error)throw error;if(!data?.valid)throw new Error('Token tidak valid');
+      if(error)throw error;if(!data?.valid)throw new Error(data?.message||'Kode akses tidak dapat digunakan untuk tryout ini.');
       TKA_PENDING_TOKEN=token;TKA_PENDING_TRYOUT={...t,...data};viewTkaParticipantForm();
-    }catch(err){const m=document.querySelector('#tkaTokenMessage');if(m)m.textContent=err.message||'Token tidak dapat digunakan.';btn.disabled=false;btn.textContent='Verifikasi token';}
+    }catch(err){const m=document.querySelector('#tkaTokenMessage');if(m)m.textContent=String(err.message||'').includes('Token')?err.message:'Terjadi kendala saat memeriksa kode. Periksa koneksi lalu coba lagi.';btn.disabled=false;btn.textContent='Verifikasi token';}
   };
 }
 function viewTkaParticipantForm(){
   const t=TKA_PENDING_TRYOUT;if(!t||!TKA_PENDING_TOKEN)return viewTkaToken();
   mount(shell('tryout',`<div class="pageHead"><span class="chip y">TOKEN VALID</span><h1>${esc(t.title)}</h1><p>Token berhasil diverifikasi. Isi data peserta untuk memulai tryout.</p></div><section class="card" style="max-width:620px;margin:0 auto"><form id="tkaParticipantForm" class="grid" style="gap:14px"><label class="field"><span>Nama lengkap</span><input class="input" name="name" minlength="2" maxlength="120" autocomplete="name" required placeholder="Nama peserta"></label><label class="field"><span>Asal sekolah</span><input class="input" name="school" minlength="2" maxlength="160" required placeholder="Nama sekolah"></label><button class="btn btn-yellow" type="submit" id="tkaStartBtn">Mulai tryout</button><div id="tkaEntryMessage" class="muted small" role="status"></div></form></section>`));
-  const form=document.querySelector('#tkaParticipantForm');form.onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,btn=document.querySelector('#tkaStartBtn');btn.disabled=true;btn.textContent='Menyiapkan tryout…';
-    try{const name=f.elements.name.value.trim(),school=f.elements.school.value.trim();const {data,error}=await SB.rpc('start_tka_token_attempt',{p_token:TKA_PENDING_TOKEN,p_name:name,p_school:school});if(error)throw error;if(!data?.attempt_id)throw new Error('Sesi tryout gagal dibuat.');const questions=await loadTkaQuestions(String(t.id));if(!questions.length)throw new Error('Tryout belum memiliki soal aktif.');TKA_ACTIVE_SESSION={...data,title:t.title,minutes:Number(t.minutes)||60,questions,participantName:name,school,answers:{},startedAt:Date.now()};TKA_PENDING_TOKEN=null;TKA_PENDING_TRYOUT=null;viewTkaRun();}
-    catch(err){tkaMessage(err.message||'Tryout tidak dapat dimulai.',true);btn.disabled=false;btn.textContent='Mulai tryout';}
+  const form=document.querySelector('#tkaParticipantForm');form.onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,btn=document.querySelector('#tkaStartBtn');if(btn.disabled)return;const name=f.elements.name.value.trim(),school=f.elements.school.value.trim();if(name.length<2||name.length>120||school.length<2||school.length>160){tkaMessage('Nama harus 2–120 karakter dan sekolah 2–160 karakter.',true);return;}btn.disabled=true;btn.textContent='Menyiapkan tryout…';
+    try{const questions=await loadTkaQuestions(String(t.id));if(!questions.length)throw new Error('Tryout belum memiliki soal aktif.');const {data,error}=await SB.rpc('start_tka_token_attempt',{p_token:TKA_PENDING_TOKEN,p_name:name,p_school:school});if(error)throw error;if(!data?.attempt_id)throw new Error('Sesi tryout gagal dibuat.');TKA_ACTIVE_SESSION={...data,title:t.title,minutes:Number(data.minutes||t.minutes)||60,questions,participantName:name,school,answers:{},startedAt:data.started_at?new Date(data.started_at).getTime():Date.now()};TKA_PENDING_TOKEN=null;TKA_PENDING_TRYOUT=null;viewTkaRun();}
+    catch(err){tkaMessage(String(err.message||'').includes('Token')||String(err.message||'').includes('Tryout')?err.message:'Tryout tidak dapat dimulai. Periksa koneksi lalu coba lagi.',true);btn.disabled=false;btn.textContent='Mulai tryout';}
   };
 }
 function tkaMessage(message,error=false){const el=document.querySelector('#tkaEntryMessage');if(el){el.textContent=message;el.style.color=error?'#b42318':'inherit'}}
