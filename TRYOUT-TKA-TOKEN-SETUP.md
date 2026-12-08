@@ -37,3 +37,17 @@
 - Skor otomatis ini cocok untuk soal pilihan ganda dengan `answer` berupa indeks opsi (mulai dari 0) atau `correct_answer` berupa huruf A–E. Soal esai/isian dan model penilaian khusus belum didukung dalam alur token ini.
 - Migrasi ditulis berdasarkan struktur `tryouts` dan `questions` yang dipakai oleh HTML project ini. Uji pada project Supabase staging terlebih dahulu, lalu cek hasil SQL Editor dan browser console sebelum produksi.
 - Password asli tidak dapat dipulihkan atau dibaca; gunakan reset Supabase Auth.
+
+## Patch flow TKA 2 tahap
+
+Jalankan migration `supabase/migrations/20261208_tka_token_flow_patch.sql` setelah migration TKA dasar. Patch ini menambahkan validasi token tanpa membuat attempt, membatasi token hanya untuk tryout jalur `tka`, memperketat fungsi start, dan memperbaiki perhitungan jawaban berdasarkan `questions.answer`/`correct_answer`.
+
+Flow peserta:
+1. Buka tab TKA pada daftar Tryout.
+2. Pilih tryout TKA.
+3. Masukkan token saja.
+4. Setelah token valid, isi nama dan sekolah.
+5. Klik Mulai tryout.
+6. Kerjakan soal dan submit.
+
+Tryout TKA dibuat dari menu Admin > Tryout dengan Jalur = TKA. Token dibuat dari Admin > Token TKA dan hanya dapat dipasangkan dengan tryout jalur TKA.
