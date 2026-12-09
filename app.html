@@ -1850,7 +1850,8 @@ function accessReason(t){
 function tryoutQids(t){
   return BANK.filter(q=>String(q.tryout_id)===String(t.id) && q.kind==='tryout').map(q=>q.id);
 }
-const tryoutMinutes = t=>Number(t.minutes)>0?Number(t.minutes):Math.max(10,Math.ceil(tryoutQids(t).length*1.3));
+const isTkaSdn01Gondang = t=>/TKA\s+SDN\s*0?1\s+GONDANG/i.test(String(t?.title||''));
+const tryoutMinutes = t=>isTkaSdn01Gondang(t)?75:(Number(t.minutes)>0?Number(t.minutes):Math.max(10,Math.ceil(tryoutQids(t).length*1.3)));
 const triesUsed = t=>DATA.attempts.filter(a=>a.tid===t.id).length;
 const isQuestionSaved=id=>(DATA.savedQuestions||[]).some(x=>String(x)===String(id));
 function toggleSavedQuestion(id){DATA.savedQuestions=DATA.savedQuestions||[];const i=DATA.savedQuestions.findIndex(x=>String(x)===String(id));if(i>=0){DATA.savedQuestions.splice(i,1);toast('Soal dihapus dari Error Notebook');}else{DATA.savedQuestions.push(id);toast('Soal disimpan ke Error Notebook');}save();}
@@ -3635,7 +3636,7 @@ function viewTkaParticipantForm(){
     try{if(!document.fullscreenElement){if(!document.documentElement.requestFullscreen)throw new Error('Browser tidak mendukung mode fullscreen. Gunakan browser terbaru pada komputer atau perangkat yang mendukung fullscreen.');fullscreenPromise=document.documentElement.requestFullscreen();}else fullscreenPromise=Promise.resolve();}
     catch(fsErr){tkaMessage('Mode fullscreen wajib diaktifkan sebelum tryout dimulai. '+(fsErr.message||''),true);return;}
     btn.disabled=true;btn.textContent='Mengaktifkan fullscreen…';
-    try{await fullscreenPromise;if(!document.fullscreenElement)throw new Error('Fullscreen tidak berhasil diaktifkan. Izinkan mode fullscreen, lalu tekan Mulai tryout kembali.');btn.textContent='Menyiapkan tryout…';const questions=await loadTkaQuestions(String(t.id));if(!questions.length)throw new Error('Tryout belum memiliki soal aktif.');const {data,error}=await SB.rpc('start_tka_token_attempt',{p_token:TKA_PENDING_TOKEN,p_name:name,p_school:school});if(error)throw error;if(!data?.attempt_id)throw new Error('Sesi tryout gagal dibuat.');TKA_ACTIVE_SESSION={...data,title:t.title,minutes:Number(data.minutes||t.minutes)||60,questions,participantName:name,school,answers:{},startedAt:data.started_at?new Date(data.started_at).getTime():Date.now()};TKA_PENDING_TOKEN=null;TKA_PENDING_TRYOUT=null;viewTkaRun();}
+    try{await fullscreenPromise;if(!document.fullscreenElement)throw new Error('Fullscreen tidak berhasil diaktifkan. Izinkan mode fullscreen, lalu tekan Mulai tryout kembali.');btn.textContent='Menyiapkan tryout…';const questions=await loadTkaQuestions(String(t.id));if(!questions.length)throw new Error('Tryout belum memiliki soal aktif.');const {data,error}=await SB.rpc('start_tka_token_attempt',{p_token:TKA_PENDING_TOKEN,p_name:name,p_school:school});if(error)throw error;if(!data?.attempt_id)throw new Error('Sesi tryout gagal dibuat.');TKA_ACTIVE_SESSION={...data,title:t.title,minutes:isTkaSdn01Gondang(t)?75:(Number(data.minutes||t.minutes)||60),questions,participantName:name,school,answers:{},startedAt:data.started_at?new Date(data.started_at).getTime():Date.now()};TKA_PENDING_TOKEN=null;TKA_PENDING_TRYOUT=null;viewTkaRun();}
     catch(err){if(document.fullscreenElement&&document.exitFullscreen){try{await document.exitFullscreen()}catch(_){}}tkaMessage(String(err.message||'').includes('Token')||String(err.message||'').includes('Tryout')||String(err.message||'').includes('fullscreen')?err.message:'Tryout tidak dapat dimulai. Periksa koneksi lalu coba lagi.',true);btn.disabled=false;btn.textContent='Mulai tryout';}
   };
 }

@@ -271,29 +271,28 @@ async function tryoutsPage(){
  render();document.querySelector('#filter').oninput=render;document.querySelector('#refresh').onclick=()=>tryoutsPage();document.querySelector('#export').onclick=()=>downloadCSV(state.rows,'tryouts.csv');document.querySelector('#addTryout').onclick=()=>editTryout(null);
  document.querySelector('#dataTable').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const r=state.rows.find(x=>String(x.id)===String(b.dataset.qfor||b.dataset.tedit||b.dataset.tdel));if(!r)return;if(b.dataset.qfor){return questionsForTryout(r)}if(b.dataset.tedit)return editTryout(r);if(b.dataset.tdel){
   const label=r.title||('Tryout '+r.id);
-  if(!confirm(`Hapus tryout "${label}" beserta seluruh soal yang terhubung? Tindakan ini tidak dapat dibatalkan. Riwayat hasil yang sudah tersimpan tidak dihapus.`))return;
+  if(!confirm(`HAPUS PERMANEN tryout "${label}"? Semua soal, token akses, riwayat token, dan bukti peserta yang terhubung akan ikut dihapus. Tindakan ini TIDAK DAPAT DIBATALKAN.`))return;
+  if(!confirm(`Konfirmasi terakhir: seluruh data tryout "${label}" beserta token dan riwayat tokennya akan dihapus permanen. Lanjutkan?`))return;
   b.disabled=true;
   try{
-   // Preserve token/proof records and their references. Do not delete a tryout while these records exist.
-   const checks=await Promise.all([
-    SB.from('tka_access_tokens').select('id',{count:'exact',head:true}).eq('tryout_id',r.id),
-    SB.from('tka_token_attempts').select('id',{count:'exact',head:true}).eq('tryout_id',r.id),
-    SB.from('tryout_social_proofs').select('id',{count:'exact',head:true}).eq('tryout_id',String(r.id))
+   // Collect Storage object paths while the rows still exist; cleanup is best-effort after DB deletion.
+   const [questionFiles,proofFiles]=await Promise.all([
+    SB.from('questions').select('image_url,image_urls').eq('tryout_id',r.id),
+    SB.from('tryout_social_proofs').select('storage_path,follow_path,like_path,mention_path').eq('tryout_id',String(r.id))
    ]);
-   const checkError=checks.find(x=>x.error);
-   if(checkError){b.disabled=false;return toast('Tidak dapat memeriksa keterkaitan data sebelum menghapus: '+checkError.error.message)}
-   const [tokens,tokenAttempts,proofs]=checks.map(x=>Number(x.count||0));
-   if(tokens||tokenAttempts||proofs){b.disabled=false;return toast(`Tryout belum bisa dihapus karena masih terkait ${tokens} token, ${tokenAttempts} riwayat token, dan ${proofs} bukti peserta. Nonaktifkan tryout agar akses baru berhenti tanpa menghapus riwayat.`)}
-   // Try deleting the parent first: if the database cascades child questions, this is atomic at the row level.
-   // Only remove child questions first when PostgreSQL explicitly reports a foreign-key dependency.
-   let tdel=await SB.from('tryouts').delete().eq('id',r.id);
-   if(tdel.error && (tdel.error.code==='23503' || /foreign key/i.test(tdel.error.message||''))){
-    const qdel=await SB.from('questions').delete().eq('tryout_id',r.id);
-    if(qdel.error){b.disabled=false;return toast('Gagal menghapus soal terkait: '+qdel.error.message)}
-    tdel=await SB.from('tryouts').delete().eq('id',r.id);
-   }
-   if(tdel.error){b.disabled=false;return toast('Gagal menghapus tryout: '+tdel.error.message+'. Data tryout tidak berhasil dihapus; periksa policy database.')}
-   toast('Tryout berhasil dihapus. Riwayat hasil peserta tidak ikut dihapus.');await tryoutsPage();
+   if(questionFiles.error){b.disabled=false;return toast('Tidak dapat membaca daftar gambar soal: '+questionFiles.error.message)}
+   if(proofFiles.error){b.disabled=false;return toast('Tidak dapat membaca daftar file bukti: '+proofFiles.error.message)}
+   const storagePath=(url,bucket)=>{if(!url)return '';const v=String(url);const marker=`/storage/v1/object/${bucket}/`;const i=v.indexOf(marker);if(i<0)return '';return decodeURIComponent(v.slice(i+marker.length).split('?')[0])};
+   const questionPaths=[...new Set((questionFiles.data||[]).flatMap(q=>[q.image_url,...(Array.isArray(q.image_urls)?q.image_urls:[])].map(u=>storagePath(u,'public/community-media')).filter(Boolean)))];
+   const proofPaths=[...new Set((proofFiles.data||[]).flatMap(p=>[p.storage_path,p.follow_path,p.like_path,p.mention_path]).filter(Boolean).map(String))];
+   // A narrowly scoped SECURITY DEFINER RPC verifies admin access and removes database records transactionally.
+   const {data,error}=await SB.rpc('admin_delete_tryout_completely',{p_tryout_id:String(r.id)});
+   if(error){b.disabled=false;return toast('Gagal menghapus tryout: '+error.message+'. Terapkan migration admin_delete_tryout_completely.sql di Supabase terlebih dahulu.')}
+   if(data?.success!==true){b.disabled=false;return toast(data?.message||'Tryout tidak terhapus. Periksa data dan policy database.')}
+   const storageWarnings=[];
+   if(questionPaths.length){const out=await SB.storage.from('community-media').remove(questionPaths);if(out.error)storageWarnings.push('gambar soal: '+out.error.message)}
+   if(proofPaths.length){const out=await SB.storage.from('tryout-proofs').remove(proofPaths);if(out.error)storageWarnings.push('file bukti: '+out.error.message)}
+   toast('Tryout dan seluruh soal, token, riwayat token, hasil terkait, serta bukti peserta berhasil dihapus dari database.'+(storageWarnings.length?' Sebagian file Storage belum terhapus ('+storageWarnings.join('; ')+'). Periksa policy DELETE Storage.':''));await tryoutsPage();
   }catch(err){b.disabled=false;toast('Gagal menghapus tryout: '+(err.message||err))}
  }};
 }

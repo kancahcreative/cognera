@@ -1,17 +1,21 @@
-# Cognera Update: Posisi Ilustrasi dan Hapus Tryout
+# Cognera: Layout Gambar & Hapus Tryout
 
-## Perubahan
-- `app.html`: gambar/ilustrasi pada halaman pengerjaan tryout sekarang dirender sebelum passage dan teks pertanyaan. Beberapa gambar dalam `image_urls` tetap didukung; fallback `image_url` tetap dipakai.
-- `admin.html`: menambahkan tombol **Hapus** pada bagian Admin > Tryout.
-- Penghapusan meminta konfirmasi, memeriksa relasi ke `tka_access_tokens`, `tka_token_attempts`, dan `tryout_social_proofs`, serta menolak penghapusan jika masih ada referensi tersebut agar token/riwayat/bukti tidak ikut rusak.
-- Jika tidak ada referensi terlindungi, soal terkait dihapus kemudian record tryout dihapus. Riwayat hasil peserta di `user_data` tidak dihapus oleh kode ini.
+## Layout pengerjaan
+- Gambar/ilustrasi soal ditampilkan sebelum teks pertanyaan.
+- Grid navigasi soal tetap menggunakan aturan layout responsif sebelumnya.
 
-## Pengujian yang dilakukan
-- `node --check` pada JavaScript inline `app.html`: lulus.
-- `node --check` pada JavaScript inline `admin.html`: lulus.
-- Pemeriksaan integritas ZIP: dijalankan setelah pengemasan.
+## Hapus permanen tryout
+- Tombol Hapus meminta konfirmasi dua kali dan memanggil RPC `admin_delete_tryout_completely`.
+- RPC memverifikasi bahwa pengguna terautentikasi terdaftar pada `public.admins`.
+- Dalam satu transaksi, RPC menghapus riwayat token TKA, hasil di tabel `attempts`, hasil lama pada `user_data.data->attempts`, token TKA, bukti peserta, soal, lalu data tryout. Jika operasi database gagal, transaksi dibatalkan seluruhnya.
+- Setelah penghapusan database berhasil, aplikasi mencoba menghapus file gambar dari bucket `community-media` dan file bukti dari bucket `tryout-proofs`. Jika policy Storage menolak penghapusan, aplikasi menampilkan peringatan agar policy DELETE Storage diperiksa.
+- Migration `supabase/migrations/20261210_admin_delete_tryout_completely.sql` wajib diterapkan pada Supabase project sebelum tombol digunakan.
 
-## Belum diuji
-- Pengujian visual langsung pada browser desktop/tablet/mobile.
-- Pengujian delete pada Supabase nyata dengan role admin dan data relasional aktual.
-- Jika policy SELECT/DELETE di Supabase menolak operasi, UI akan menampilkan error; tidak ada perubahan policy atau schema dalam update ini.
+## Verifikasi
+- Pemeriksaan sintaks JavaScript dilakukan setelah perubahan.
+- RPC dan penghapusan data belum dapat diuji terhadap Supabase pengguna; terapkan migration di staging lalu uji dengan tryout dummy terlebih dahulu.
+
+
+## Update durasi TKA SDN 01 GONDANG
+- Durasi pada tampilan dan timer peserta di frontend dipatok menjadi 75 menit untuk tryout dengan judul yang cocok dengan `TKA SDN 01 GONDANG`.
+- Jalankan SQL `supabase/migrations/20261210_set_tka_sdn01_gondang_duration_75_minutes.sql` di Supabase SQL Editor agar nilai `public.tryouts.minutes` juga menjadi 75 dan durasi dari backend konsisten.
