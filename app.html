@@ -690,6 +690,109 @@ a.pa:hover{opacity:.85}
 .dmOpt b.nm{display:block;font-size:15px}.dmOpt .pr{font:800 22px Manrope,system-ui,sans-serif;letter-spacing:-.03em}.dmOpt .sv{font-size:13px;font-weight:700;color:#0a8f5b;margin-left:6px}
 .dmFoot{padding:16px 24px;border-top:1px solid var(--line)}
 @media(max-width:720px){.dmBody{grid-template-columns:1fr}.dmL{display:none}.dmHead,.dmR,.dmFoot{padding-left:16px;padding-right:16px}}
+
+/* ===== TKA full-screen exam experience ===== */
+.top .iconBtn{display:none}
+@media(max-width:900px){.top .iconBtn{display:grid!important}}
+.tka-exam{min-height:100vh;background:#f5f6f8;color:#191b20;font-family:"DM Sans",system-ui,sans-serif}
+.tka-exam *{box-sizing:border-box}
+.tka-exam-head{height:72px;background:#fff;border-bottom:1px solid #e5e8ed;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(16px,3vw,42px);gap:18px;position:sticky;top:0;z-index:20}
+.tka-exam-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.tka-exam-brand img{width:132px;max-height:36px;object-fit:contain;object-position:left center}
+.tka-exam-brand-copy{border-left:1px solid #e5e8ed;padding-left:12px;min-width:0}
+.tka-exam-brand-copy b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tka-exam-brand-copy span{font-size:11px;color:#68717f}
+.tka-exam-clock{display:flex;align-items:center;gap:9px;padding:8px 14px;border:1px solid #e5e8ed;border-radius:12px;background:#fff;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tka-exam-clock small{font-size:11px;color:#68717f;font-weight:700}
+.tka-exam-clock strong{font-size:18px;letter-spacing:.02em}
+.tka-exam-clock.is-low{background:#fff0f0;border-color:#efb9b9;color:#b42318}
+.tka-exam-layout{width:min(1440px,100%);margin:0 auto;padding:26px clamp(14px,3vw,40px) 40px;display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:22px;align-items:start}
+.tka-exam-main{min-width:0}
+.tka-exam-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.tka-exam-meta h1{font:800 20px Manrope,sans-serif;letter-spacing:-.03em}
+.tka-exam-meta p{font-size:12px;color:#68717f;margin:4px 0 0}
+.tka-exam-progress{height:6px;background:#e6e8ec;border-radius:99px;overflow:hidden;margin:0 0 18px}
+.tka-exam-progress i{display:block;height:100%;background:#f4c62f;border-radius:99px;transition:width .2s}
+.tka-question-card{background:#fff;border:1px solid #e5e8ed;border-radius:16px;padding:clamp(20px,3vw,34px);min-height:430px;box-shadow:0 4px 18px rgba(20,30,50,.035)}
+.tka-question-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+.tka-question-index{font-size:12px;font-weight:800;color:#68717f;letter-spacing:.06em}
+.tka-mark-btn{border:1px solid #e5e8ed;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:700;background:#fff}
+.tka-mark-btn.active{background:#fff7d7;border-color:#e5b419;color:#735600}
+.tka-passage{background:#f7f7f7;border:1px solid #e5e8ed;border-radius:12px;padding:16px;margin:0 0 20px;white-space:pre-wrap;line-height:1.7}
+.tka-question-body{font-size:17px;line-height:1.75;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
+.tka-question-image{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:18px auto;border-radius:10px}
+.tka-options{display:grid;gap:10px;margin-top:26px}
+.tka-option{display:flex;align-items:flex-start;gap:13px;padding:14px 16px;border:1.5px solid #e5e8ed;border-radius:12px;cursor:pointer;transition:border-color .15s,background .15s}
+.tka-option:hover{border-color:#c7a21d;background:#fffdf5}
+.tka-option.selected{border-color:#191b20;background:#fff9df}
+.tka-option input{width:18px;height:18px;margin:2px 0 0;accent-color:#191b20;flex:none}
+.tka-option-letter{width:26px;height:26px;border:1px solid #d9dde3;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:800;flex:none}
+.tka-option.selected .tka-option-letter{background:#191b20;color:#fff;border-color:#191b20}
+.tka-option-text{line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.tka-question-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:18px}
+.tka-nav-btn{min-height:42px;border:1px solid #dfe3e8;border-radius:10px;padding:0 16px;font-weight:700;background:#fff}
+.tka-nav-btn:disabled{opacity:.4;cursor:not-allowed}
+.tka-nav-btn.primary{background:#191b20;color:#fff;border-color:#191b20}
+.tka-exam-panel{position:sticky;top:94px;background:#fff;border:1px solid #e5e8ed;border-radius:16px;padding:18px}
+.tka-panel-title{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tka-panel-title h2{font:800 15px Manrope,sans-serif}
+.tka-panel-title span{font-size:12px;color:#68717f}
+.tka-answer-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.tka-stat{border:1px solid #e5e8ed;border-radius:10px;padding:9px}
+.tka-stat b{display:block;font-size:18px}
+.tka-stat span{font-size:11px;color:#68717f}
+.tka-legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:12px 0;border-top:1px solid #eef0f3;border-bottom:1px solid #eef0f3}
+.tka-legend span{display:flex;align-items:center;gap:7px;font-size:11px;color:#555e6b}
+.tka-dot{width:10px;height:10px;border-radius:3px;border:1px solid #cfd4dc;background:#fff;flex:none}
+.tka-dot.answered{background:#191b20;border-color:#191b20}
+.tka-dot.marked{background:#f4c62f;border-color:#d6a900}
+.tka-dot.current{outline:2px solid #191b20;outline-offset:2px}
+.tka-number-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:14px 0 18px}
+.tka-number{aspect-ratio:1;border:1px solid #dfe3e8;border-radius:9px;background:#fff;font-size:12px;font-weight:800}
+.tka-number.answered{background:#191b20;color:#fff;border-color:#191b20}
+.tka-number.marked{background:#f4c62f;color:#191b20;border-color:#e0b51e}
+.tka-number.current{outline:2px solid #191b20;outline-offset:2px}
+.tka-submit-btn{width:100%;min-height:46px;background:#f4c62f;border-radius:11px;font-weight:800}
+.tka-submit-btn:hover{background:#ffd84b}
+.tka-submit-note{font-size:11px;color:#68717f;line-height:1.5;margin:10px 0 0}
+.tka-mobile-nav-toggle{display:none}
+.tka-run-message{font-size:12px;color:#b42318;margin-top:10px}
+.tka-exam-overlay{position:fixed;inset:0;background:rgba(17,20,25,.55);z-index:100;display:grid;place-items:center;padding:18px}
+.tka-confirm-card{width:min(440px,100%);background:#fff;border-radius:16px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.25)}
+.tka-confirm-card h3{font:800 20px Manrope,sans-serif}
+.tka-confirm-card p{color:#68717f;font-size:13px;line-height:1.6;margin:9px 0 18px}
+.tka-confirm-actions{display:flex;gap:9px}
+.tka-confirm-actions button{flex:1;min-height:42px;border-radius:10px;font-weight:800}
+.tka-confirm-actions .cancel{border:1px solid #dfe3e8}
+.tka-confirm-actions .confirm{background:#f4c62f}
+@media(max-width:900px){
+ .tka-exam-layout{grid-template-columns:minmax(0,1fr);padding-top:18px}
+ .tka-exam-panel{position:static;order:-1}
+ .tka-exam-panel.collapsed .tka-panel-content{display:none}
+ .tka-mobile-nav-toggle{display:inline-flex;align-items:center;gap:7px;border:1px solid #e5e8ed;border-radius:9px;padding:8px 10px;font-size:12px;font-weight:800;background:#fff}
+ .tka-exam-panel{padding:13px}
+ .tka-number-grid{grid-template-columns:repeat(8,minmax(0,1fr));margin-bottom:8px}
+ .tka-exam-head{height:64px;padding:0 14px}
+ .tka-exam-brand img{width:100px}
+ .tka-exam-brand-copy{display:none}
+ .tka-exam-clock{padding:7px 10px;gap:6px}
+ .tka-exam-clock small{display:none}
+ .tka-exam-clock strong{font-size:16px}
+ .tka-question-card{min-height:0;padding:20px}
+}
+@media(max-width:560px){
+ .tka-exam-layout{padding:12px 12px 24px;gap:12px}
+ .tka-exam-meta{align-items:flex-start}
+ .tka-exam-meta h1{font-size:17px}
+ .tka-exam-meta p{font-size:11px}
+ .tka-number-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+ .tka-number{border-radius:7px;font-size:11px}
+ .tka-question-body{font-size:15px}
+ .tka-option{padding:12px;gap:9px}
+ .tka-question-footer .tka-nav-btn{padding:0 12px;font-size:12px}
+ .tka-exam-panel{border-radius:12px}
+}
+
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
 <style id="cg-align-with-sections">
 /* Cogit mengikuti container .page yang sama dengan Beranda, Tryout, Materi, dan Latihan. */
@@ -3464,7 +3567,122 @@ function viewTkaParticipantForm(){
   };
 }
 function tkaMessage(message,error=false){const el=document.querySelector('#tkaEntryMessage');if(el){el.textContent=message;el.style.color=error?'#b42318':'inherit'}}
-function viewTkaRun(){const s=TKA_ACTIVE_SESSION;if(!s)return viewTkaToken();const mins=Math.max(1,Number(s.minutes)||60);const questions=s.questions;const html=`<div class="pageHead"><span class="chip y">TRYOUT TKA</span><h1>${esc(s.title||'Tryout TKA')}</h1><p>${questions.length} soal · ${mins} menit · Peserta: ${esc(s.participantName||'Peserta')}</p><div class="chip">Sisa waktu: <b id="tkaTimer">${mins}:00</b></div></div><form id="tkaRunForm"><div class="grid" style="gap:14px">${questions.map((q,i)=>{const choices=Array.isArray(q.options)?q.options:[];return `<section class="card"><div class="muted small">SOAL ${i+1} DARI ${questions.length}</div>${q.passage?`<div class="card mt12">${esc(q.passage)}</div>`:''}<h3 class="mt12" style="white-space:pre-wrap">${esc(q.body||q.text||'')}</h3>${q.image_url?`<img src="${esc(q.image_url)}" alt="Ilustrasi soal" style="max-width:100%;border-radius:12px">`:''}<div class="grid mt16" style="gap:8px">${choices.map((c,j)=>`<label class="row card" style="padding:12px;gap:10px;cursor:pointer"><input type="radio" name="q_${esc(q.id)}" value="${j}" style="accent-color:#f4c62f"><span><b>${String.fromCharCode(65+j)}.</b> ${esc(c)}</span></label>`).join('')||'<p class="muted small">Soal ini belum memiliki pilihan jawaban. Hubungi admin.</p>'}</div></section>`}).join('')}<section class="card"><b>Periksa jawaban sebelum mengumpulkan.</b><p class="muted small">Setelah dikumpulkan, jawaban tidak dapat diubah.</p><button class="btn btn-yellow" id="tkaSubmitBtn" type="submit">Kumpulkan Jawaban</button><div id="tkaRunMessage" class="muted small mt12" role="status"></div></section></div></form>`;mount(shell('tryout',html));if(TKA_TIMER_INTERVAL)clearInterval(TKA_TIMER_INTERVAL);const deadline=s.startedAt+mins*60000;const updateTkaTimer=()=>{const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));const el=document.querySelector('#tkaTimer');if(el)el.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');if(left===0){if(TKA_TIMER_INTERVAL)clearInterval(TKA_TIMER_INTERVAL);const m=document.querySelector('#tkaRunMessage');if(m)m.textContent='Waktu habis. Menyelesaikan sesi…';const b=document.querySelector('#tkaSubmitBtn');if(b)b.disabled=true;const answers={};const form=document.querySelector('#tkaRunForm');if(form){for(const q of questions){const chosen=form.querySelector(`input[name="q_${CSS.escape(String(q.id))}"]:checked`);if(chosen)answers[q.id]=chosen.value;}}SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:answers}).then(({data,error})=>{if(error){if(m)m.textContent=error.message;return;}TKA_ACTIVE_SESSION=null;viewTkaResult(data,s.title,questions.length);});}};updateTkaTimer();TKA_TIMER_INTERVAL=setInterval(updateTkaTimer,1000);const form=document.querySelector('#tkaRunForm');form.onsubmit=async e=>{e.preventDefault();if(!confirm('Kumpulkan jawaban sekarang?'))return;const btn=document.querySelector('#tkaSubmitBtn');btn.disabled=true;btn.textContent='Mengumpulkan…';if(TKA_TIMER_INTERVAL)clearInterval(TKA_TIMER_INTERVAL);const answers={};for(const q of questions){const chosen=form.querySelector(`input[name="q_${CSS.escape(String(q.id))}"]:checked`);if(chosen)answers[q.id]=chosen.value;}try{const {data,error}=await SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:answers});if(error)throw error;TKA_ACTIVE_SESSION=null;viewTkaResult(data,s.title,questions.length);}catch(err){const m=document.querySelector('#tkaRunMessage');if(m)m.textContent=err.message||'Gagal mengumpulkan jawaban.';btn.disabled=false;btn.textContent='Kumpulkan Jawaban';}};}
+function viewTkaRun(){
+  const s=TKA_ACTIVE_SESSION;
+  if(!s)return viewTkaToken();
+  const mins=Math.max(1,Number(s.minutes)||60);
+  const questions=s.questions||[];
+  if(!questions.length)return viewTkaToken();
+  s.answers=s.answers||{};
+  s.marked=s.marked||[];
+  s.currentIndex=Math.max(0,Math.min(Number(s.currentIndex)||0,questions.length-1));
+  s.submitting=false;
+  const logo='assets/cognera.png';
+  const html=`<div class="tka-exam" id="tkaExam">
+    <header class="tka-exam-head">
+      <div class="tka-exam-brand"><img src="${logo}" alt="Cognera"><div class="tka-exam-brand-copy"><b>${esc(s.title||'Tryout TKA')}</b><span>Mode pengerjaan ujian</span></div></div>
+      <div class="tka-exam-clock" id="tkaClock"><small>SISA WAKTU</small><strong id="tkaTimer">--:--</strong></div>
+    </header>
+    <div class="tka-exam-layout">
+      <main class="tka-exam-main">
+        <div class="tka-exam-meta"><div><h1>${esc(s.title||'Tryout TKA')}</h1><p>${esc(s.participantName||'Peserta')} · ${questions.length} soal</p></div><span class="chip y" id="tkaProgressText">Soal 1 dari ${questions.length}</span></div>
+        <div class="tka-exam-progress"><i id="tkaProgressBar" style="width:${100/questions.length}%"></i></div>
+        <div id="tkaQuestionHost"></div>
+        <div class="tka-run-message" id="tkaRunMessage" role="status"></div>
+      </main>
+      <aside class="tka-exam-panel" id="tkaExamPanel">
+        <div class="tka-panel-title"><div><h2>Navigasi soal</h2><span id="tkaPanelCount">0 dari ${questions.length} dijawab</span></div><button type="button" class="tka-mobile-nav-toggle" id="tkaMobileNavToggle">Lihat soal <span>⌄</span></button></div>
+        <div class="tka-panel-content" id="tkaPanelContent">
+          <div class="tka-answer-stats"><div class="tka-stat"><b id="tkaAnsweredCount">0</b><span>Sudah dijawab</span></div><div class="tka-stat"><b id="tkaUnansweredCount">${questions.length}</b><span>Belum dijawab</span></div></div>
+          <div class="tka-legend"><span><i class="tka-dot answered"></i>Sudah dijawab</span><span><i class="tka-dot"></i>Belum dijawab</span><span><i class="tka-dot marked"></i>Ragu-ragu</span><span><i class="tka-dot current"></i>Soal aktif</span></div>
+          <div class="tka-number-grid" id="tkaNumberGrid"></div>
+          <button type="button" class="tka-submit-btn" id="tkaSubmitBtn">Kumpulkan jawaban</button>
+          <p class="tka-submit-note">Pastikan jawaban sudah diperiksa. Soal yang belum dijawab akan tetap kosong saat dikumpulkan.</p>
+        </div>
+      </aside>
+    </div>
+  </div>`;
+  mount(html);
+  const host=document.querySelector('#tkaQuestionHost');
+  const numberGrid=document.querySelector('#tkaNumberGrid');
+  const answeredCount=()=>questions.filter(q=>s.answers[q.id]!==undefined&&s.answers[q.id]!==null&&s.answers[q.id]!=='').length;
+  const renderQuestion=()=>{
+    const i=s.currentIndex,q=questions[i],choices=Array.isArray(q.options)?q.options:[];
+    const selected=s.answers[q.id];
+    host.innerHTML=`<section class="tka-question-card">
+      <div class="tka-question-top"><span class="tka-question-index">PERTANYAAN ${String(i+1).padStart(2,'0')} / ${questions.length}</span><button type="button" class="tka-mark-btn ${s.marked.includes(q.id)?'active':''}" id="tkaMarkBtn">${s.marked.includes(q.id)?'★ Ditandai ragu-ragu':'☆ Tandai ragu-ragu'}</button></div>
+      ${q.passage?`<div class="tka-passage">${esc(q.passage)}</div>`:''}
+      <div class="tka-question-body">${esc(q.body||q.text||'')}</div>
+      ${q.image_url?`<img class="tka-question-image" src="${esc(q.image_url)}" alt="Ilustrasi soal">`:''}
+      <div class="tka-options">${choices.map((c,j)=>`<label class="tka-option ${String(selected)===String(j)?'selected':''}"><input type="radio" name="tkaChoice" value="${j}" ${String(selected)===String(j)?'checked':''}><span class="tka-option-letter">${String.fromCharCode(65+j)}</span><span class="tka-option-text">${esc(c)}</span></label>`).join('')||'<p class="muted">Pilihan jawaban belum tersedia. Hubungi pengawas.</p>'}</div>
+    </section>
+    <div class="tka-question-footer"><button type="button" class="tka-nav-btn" id="tkaPrevBtn" ${i===0?'disabled':''}>← Sebelumnya</button><button type="button" class="tka-nav-btn primary" id="tkaNextBtn">${i===questions.length-1?'Kembali ke awal':'Soal berikutnya →'}</button></div>`;
+    host.querySelectorAll('input[name="tkaChoice"]').forEach(input=>input.addEventListener('change',()=>{
+      s.answers[q.id]=input.value;
+      host.querySelectorAll('.tka-option').forEach((el,j)=>el.classList.toggle('selected',String(j)===String(input.value)));
+      syncNavigation();
+    }));
+    document.querySelector('#tkaMarkBtn').onclick=()=>{
+      if(s.marked.includes(q.id))s.marked=s.marked.filter(id=>id!==q.id);else s.marked.push(q.id);
+      renderQuestion();syncNavigation();
+    };
+    document.querySelector('#tkaPrevBtn').onclick=()=>{if(s.currentIndex>0){s.currentIndex--;renderQuestion();syncNavigation();}};
+    document.querySelector('#tkaNextBtn').onclick=()=>{s.currentIndex=s.currentIndex===questions.length-1?0:s.currentIndex+1;renderQuestion();syncNavigation();};
+    document.querySelector('#tkaProgressText').textContent=`Soal ${i+1} dari ${questions.length}`;
+    document.querySelector('#tkaProgressBar').style.width=((i+1)/questions.length*100)+'%';
+  };
+  const syncNavigation=()=>{
+    const count=answeredCount();
+    document.querySelector('#tkaAnsweredCount').textContent=count;
+    document.querySelector('#tkaUnansweredCount').textContent=questions.length-count;
+    document.querySelector('#tkaPanelCount').textContent=`${count} dari ${questions.length} dijawab`;
+    numberGrid.innerHTML=questions.map((q,i)=>`<button type="button" class="tka-number ${s.answers[q.id]!==undefined&&s.answers[q.id]!==null&&s.answers[q.id]!==''?'answered':''} ${s.marked.includes(q.id)?'marked':''} ${i===s.currentIndex?'current':''}" data-index="${i}" aria-label="Buka soal ${i+1}">${i+1}</button>`).join('');
+    numberGrid.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{s.currentIndex=Number(btn.dataset.index);renderQuestion();syncNavigation();if(window.matchMedia('(max-width:900px)').matches)document.querySelector('#tkaExamPanel').classList.add('collapsed');});
+  };
+  const submitTka=async()=>{
+    if(s.submitting)return;
+    const unanswered=questions.length-answeredCount();
+    const overlay=document.createElement('div');overlay.className='tka-exam-overlay';overlay.innerHTML=`<section class="tka-confirm-card"><h3>Kumpulkan jawaban?</h3><p>${unanswered?`Masih ada ${unanswered} soal yang belum dijawab. `:''}Setelah dikumpulkan, jawaban tidak dapat diubah lagi.</p><div class="tka-confirm-actions"><button class="cancel" type="button">Periksa lagi</button><button class="confirm" type="button">Ya, kumpulkan</button></div></section>`;
+    document.body.appendChild(overlay);
+    overlay.querySelector('.cancel').onclick=()=>overlay.remove();
+    overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
+    overlay.querySelector('.confirm').onclick=async()=>{
+      overlay.remove();s.submitting=true;
+      const btn=document.querySelector('#tkaSubmitBtn');if(btn){btn.disabled=true;btn.textContent='Mengumpulkan…';}
+      if(TKA_TIMER_INTERVAL)clearInterval(TKA_TIMER_INTERVAL);
+      try{
+        const {data,error}=await SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:s.answers});
+        if(error)throw error;
+        TKA_ACTIVE_SESSION=null;viewTkaResult(data,s.title,questions.length);
+      }catch(err){
+        s.submitting=false;
+        const m=document.querySelector('#tkaRunMessage');if(m)m.textContent=err.message||'Gagal mengumpulkan jawaban. Coba lagi.';
+        if(btn){btn.disabled=false;btn.textContent='Coba kumpulkan lagi';}
+      }
+    };
+  };
+  document.querySelector('#tkaSubmitBtn').onclick=submitTka;
+  document.querySelector('#tkaMobileNavToggle').onclick=()=>document.querySelector('#tkaExamPanel').classList.toggle('collapsed');
+  renderQuestion();syncNavigation();
+  if(TKA_TIMER_INTERVAL)clearInterval(TKA_TIMER_INTERVAL);
+  const deadline=s.startedAt+mins*60000;
+  const updateTkaTimer=()=>{
+    const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+    const el=document.querySelector('#tkaTimer'),clock=document.querySelector('#tkaClock');
+    if(el)el.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+    if(clock)clock.classList.toggle('is-low',left<=300);
+    if(left===0&&!s.submitting){
+      if(TKA_TIMER_INTERVAL)clearInterval(TKA_TIMER_INTERVAL);
+      s.submitting=true;
+      const m=document.querySelector('#tkaRunMessage');if(m)m.textContent='Waktu habis. Jawaban sedang dikumpulkan otomatis…';
+      SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:s.answers}).then(({data,error})=>{
+        if(error){s.submitting=false;if(m)m.textContent=error.message||'Gagal mengumpulkan jawaban otomatis.';return;}
+        TKA_ACTIVE_SESSION=null;viewTkaResult(data,s.title,questions.length);
+      });
+    }
+  };
+  updateTkaTimer();TKA_TIMER_INTERVAL=setInterval(updateTkaTimer,1000);
+}
 function viewTkaResult(result,title,count){const expired=result?.status==='expired';mount(shell('tryout',`<section class="card" style="max-width:650px;margin:32px auto;text-align:center"><span class="chip y">${expired?'WAKTU HABIS':'TRYOUT SELESAI'}</span><h1 class="mt12">${esc(title||'Tryout TKA')}</h1><div class="muted">${expired?'Waktu pengerjaan habis sebelum jawaban berhasil dikumpulkan.':'Hasil pengerjaan berhasil disimpan.'}</div><div style="font-size:58px;font-weight:900;margin:22px 0">${expired?'—':Number(result?.score||0)}</div><div class="grid g2"><div class="card"><b>${expired?'—':Number(result?.correct_count||0)+' / '+Number(result?.question_count||count)}</b><div class="muted">Jawaban benar</div></div><div class="card"><b>${expired?'—':Number(result?.question_count||count)-Number(result?.correct_count||0)}</b><div class="muted">Belum benar</div></div></div><p class="muted small mt16">Simpan hasil ini untuk dokumentasi. Untuk detail hasil atau pembahasan, hubungi penyelenggara tryout.</p><a class="btn btn-yellow" href="#/tryout">Kembali ke daftar tryout</a></section>`));}
 
 /* ===== ROUTER ===== */

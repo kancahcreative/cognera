@@ -120,9 +120,19 @@ const CFG={URL:'https://azjseobcambbbllqlqxx.supabase.co',KEY:'eyJhbGciOiJIUzI1N
 const SB=supabase.createClient(CFG.URL,CFG.KEY);SB.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')setTimeout(showPasswordRecovery,0)});const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=x=>x?new Date(x).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'—';
 const SUBS={pu:'Penalaran Umum',ppu:'Pengetahuan & Pemahaman Umum',pbm:'Pemahaman Bacaan & Menulis',pk:'Pengetahuan Kuantitatif',lbi:'Literasi Bahasa Indonesia',lbe:'Literasi Bahasa Inggris',pm:'Penalaran Matematika',twk:'TWK',tiu:'TIU',tkp:'TKP',tpav:'TPA Verbal',tpan:'TPA Numerik'};
 let VALID_SUBTESTS=[];
-async function loadValidSubtests(){const r=await SB.from('subtests').select('*').order('code');if(r.error)throw r.error;VALID_SUBTESTS=(r.data||[]).map(x=>({code:String(x.code),name:String(x.name||x.title||SUBS[String(x.code).toLowerCase()]||x.code),jalur:String(x.jalur||'').toLowerCase()}));return VALID_SUBTESTS;}
-function subtestOptions(selected=''){return '<option value="all">Semua soal (otomatis)</option>'+VALID_SUBTESTS.map(x=>`<option value="${esc(x.code)}" ${selected===x.code?'selected':''}>${esc(x.name)}</option>`).join('');}
-function questionSubtestOptions(selected='',jalur=''){const path=String(jalur||'').trim().toLowerCase();const list=VALID_SUBTESTS.filter(x=>!path||!x.jalur||x.jalur===path);const chosen=String(selected||list[0]?.code||'');if(!list.length)return '<option value="">Belum ada subtes untuk jalur ini</option>';return list.map(x=>`<option value="${esc(x.code)}" ${chosen===x.code?'selected':''}>${esc(x.name)}</option>`).join('');}
+async function loadValidSubtests(){
+ const r=await SB.from('subtests').select('code,name,title,jalur').order('code');
+ if(r.error)throw r.error;
+ VALID_SUBTESTS=(r.data||[]).map(x=>({code:String(x.code),name:String(x.name||x.title||SUBS[String(x.code).toLowerCase()]||x.code),jalur:String(x.jalur||'').toLowerCase()}));
+ return VALID_SUBTESTS;
+}
+// Dropdown filter boleh memilih semua soal; dropdown form soal hanya boleh memilih kode subtes FK yang nyata.
+function subtestOptions(selected='',includeAll=true,jalur=''){
+ const route=String(jalur||'').toLowerCase();
+ const rows=route?VALID_SUBTESTS.filter(x=>!x.jalur||x.jalur===route):VALID_SUBTESTS;
+ const head=includeAll?'<option value="all">Semua soal (otomatis)</option>':'<option value="" disabled '+(!selected?'selected':'')+'>Pilih subtes</option>';
+ return head+rows.map(x=>`<option value="${esc(x.code)}" ${selected===x.code?'selected':''}>${esc(x.name)}</option>`).join('');
+}
 function validSubtest(code){const c=String(code||'').trim().toLowerCase();const hit=VALID_SUBTESTS.find(x=>x.code.toLowerCase()===c);return hit?hit.code:'';}
 function detectSubtestFromText(text){const t=String(text||'').toLowerCase();const aliases={pu:['penalaran umum'],ppu:['pengetahuan dan pemahaman umum','pengetahuan & pemahaman umum'],pbm:['pemahaman bacaan dan menulis','pemahaman bacaan & menulis'],pk:['pengetahuan kuantitatif'],lbi:['literasi bahasa indonesia'],lbe:['literasi bahasa inggris'],pm:['penalaran matematika'],twk:['tes wawasan kebangsaan'],tiu:['tes intelegensia umum'],tkp:['tes karakteristik pribadi']};for(const [code,arr] of Object.entries(aliases)){if(arr.some(a=>t.includes(a))&&validSubtest(code))return code;}return '';}
 const JAL={utbk:'UTBK',kedinasan:'Kedinasan',mandiri:'Mandiri',tka:'TKA'};
@@ -276,7 +286,7 @@ function questionEditorBody(r={},jalur=''){
  const type=String(meta.type||r.type||'single_choice'); const img=r.image_url||'';
  return `<form id="qe"><div class="formgrid">
  <div class="field"><label>Jenis soal</label><select name="qtype"><option value="single_choice" ${type==='single_choice'?'selected':''}>Pilihan ganda</option><option value="multiple_choice" ${type==='multiple_choice'?'selected':''}>Pilihan ganda kompleks</option><option value="short_text" ${type==='short_text'?'selected':''}>Isian singkat</option><option value="essay" ${type==='essay'?'selected':''}>Isian panjang / uraian</option></select></div>
- <div class="field"><label>Subtes</label><select name="subtest">${questionSubtestOptions(r.subtest,jalur)}</select></div>
+ <div class="field"><label>Subtes</label><select name="subtest">${subtestOptions(r.subtest,false,jalur)}</select></div>
  <div class="field full"><label>Pertanyaan</label><textarea name="body" rows="7">${esc(cleanQuestionText(r.body||r.text||''))}</textarea></div>
  <div id="choiceFields" class="field full" style="display:${type==='single_choice'||type==='multiple_choice'?'block':'none'}"><div class="formgrid">${['A','B','C','D','E'].map((k,i)=>`<div class="field"><label>Opsi ${k}</label><textarea name="o${i}" rows="3">${esc(cleanQuestionText(opts[i]||''))}</textarea></div>`).join('')}</div></div>
  <div class="field full"><label>Kunci jawaban</label><input name="correct_text" value="${esc(r.correct_answer||(['A','B','C','D','E'][Number(r.answer)]||''))}" placeholder="PG: A atau A,C · Isian: jawaban benar · Uraian: rubrik/kunci"></div>
@@ -292,7 +302,7 @@ async function saveQuestionFromForm(m,r,tryoutId){
  if((type==='single_choice'||type==='multiple_choice')&&options.length<2)return toast('Minimal isi 2 opsi jawaban.');
  let image_url=r?.image_url||'';const file=f.elements.image.files?.[0];if(file){try{image_url=await uploadQuestionImage(file)}catch(e){return toast('Gagal upload gambar: '+e.message)}}
  const selectedSubtest=validSubtest(f.elements.subtest.value);
- if(!selectedSubtest)return toast('Subtes belum tersedia untuk jalur tryout ini. Tambahkan subtes terlebih dahulu di tabel subtests.');
+ if(!selectedSubtest)return toast('Subtes untuk jalur tryout ini belum tersedia atau belum dipilih. Periksa data subtests di Supabase.');
  const key=cleanQuestionText(f.elements.correct_text.value);
  let answer=-1, correct_answer=key;
  if(type==='single_choice'){const L=(key.match(/[ABCDE]/i)||[])[0]?.toUpperCase();answer=L?['A','B','C','D','E'].indexOf(L):-1;correct_answer=L||key;}
@@ -305,6 +315,7 @@ async function saveQuestionFromForm(m,r,tryoutId){
 
 async function questionsForTryout(t){
  if(!t)return;
+ try{await loadValidSubtests();}catch(e){toast('Daftar subtes gagal dimuat: '+(e.message||e));return;}
  const {data,error}=await SB.from('questions').select('id,subtest,body,text,options,answer,correct_answer,explanation,tryout_id,active,image_url').eq('tryout_id',t.id).order('id',{ascending:true});
  if(error)return toast(error.message);
  const m=modal(`Soal — ${esc(t.title)}`,`<div class="toolbar"><input id="qSearch" class="grow" placeholder="Cari soal…"><button type="button" class="btn y" id="addQuestion">+ Tambah soal</button></div><div class="tablewrap" style="margin-top:10px;max-height:65vh"><table id="tqTable"><thead><tr><th>No</th><th>Soal</th><th>Subtes</th><th>Jenis</th><th>Kunci</th><th>Gambar</th><th>Status</th><th>Aksi</th></tr></thead><tbody></tbody></table></div>`,`<button type="button" class="btn" data-close>Tutup</button>`);
