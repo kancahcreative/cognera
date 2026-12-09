@@ -1,30 +1,31 @@
-# Cognera — Perbaikan gambar PDF dan grid navigasi
+# Cognera PDF Image Extraction & Question Grid Fix
 
-## Perubahan
+## Perubahan pada revisi ini
+- `admin.html`: ekstraksi gambar PDF diperluas untuk operator image XObject, inline image, image mask, dan varian repeat/group yang didukung PDF.js. Konversi menangani RGBA, RGB, grayscale, ImageBitmap, serta objek bitmap PDF.js. Timeout pengambilan objek dinaikkan agar gambar berukuran besar tidak langsung dianggap gagal.
+- `admin.html`: penentuan halaman soal memakai nomor/header `SOAL n | PG/PGK`, bukan potongan teks panjang dari seluruh blok soal yang mudah gagal cocok.
+- `admin.html`: gambar pada halaman yang memuat beberapa soal tidak lagi dibagikan secara bergilir ke beberapa soal. Gambar halaman dihubungkan ke soal pertama yang terdeteksi pada halaman dan ditandai untuk review bila pemetaan berpotensi ambigu.
+- `admin.html`: status preview menyebut gambar sudah diekstrak, tetapi belum disimpan, agar tidak disalahartikan sebagai bukti bahwa upload Storage sudah berhasil.
+- `app.html`: mempertahankan grid navigasi nomor soal dengan rasio `1 / 1`.
+- `supabase/migrations/20261210_question_image_urls.sql`: migration aditif untuk kolom referensi gambar jamak, tanpa menghapus kolom gambar lama.
 
-- `admin.html`
-  - Parser PDF.js sekarang memeriksa operator gambar pada setiap halaman dan mencoba mengekstrak image XObject menjadi PNG tanpa memperbesar gambar melebihi resolusi sumber.
-  - Gambar hasil ekstraksi ditautkan ke soal berdasarkan halaman yang terdeteksi parser. Jika satu halaman berisi beberapa soal, gambar dibagikan berurutan dan perlu diverifikasi admin pada preview; hubungan semantik yang tepat tidak dapat dipastikan otomatis hanya dari posisi halaman.
-  - Preview menampilkan thumbnail gambar yang terdeteksi. Label preview menyatakan gambar belum disimpan; URL baru dihasilkan setelah upload berhasil ke bucket `community-media`.
-  - Gambar pilihan manual bernama `soal-03.png`, `q-03.png`, atau `question-03.png` tetap didukung. Beberapa gambar untuk satu soal dipertahankan.
-  - Payload menyimpan URL pertama pada kolom lama `image_url` dan seluruh URL pada kolom baru `image_urls`.
-- `app.html`
-  - CBT TKA, tryout umum, dan latihan memuat semua URL pada `image_urls`, dengan fallback ke `image_url` lama.
-  - Grid nomor soal menggunakan kolom CSS Grid responsif dan tombol dengan `aspect-ratio: 1 / 1`; tinggi minimum yang sebelumnya dapat memaksa tombol menjadi persegi panjang dinonaktifkan.
-  - Status aktif, dijawab, ditandai, dan belum dijawab tetap menggunakan kelas/status yang sudah ada.
-- `supabase/migrations/20261210_question_image_urls.sql`
-  - Menambah kolom JSONB secara aditif dan melakukan backfill dari `image_url` lama. Tidak menghapus tabel, kolom, atau baris.
+## Pemeriksaan contoh PDF pengguna
+File contoh berisi 19 halaman. Pemeriksaan `pdfimages -list` mendeteksi 12 objek gambar tertanam pada halaman PDF 8–19. Halaman-halaman tersebut secara visual memuat ilustrasi/diagram pada soal matematika, misalnya soal 16–19 dan 22–30. Ini membuktikan PDF contoh memang memiliki gambar tertanam, bukan hanya teks.
 
-## Batasan yang perlu diketahui
+## Pengujian yang dilakukan
+- `node --check` terhadap JavaScript inline gabungan `admin.html`: lulus.
+- `unzip -t` pada ZIP hasil: lulus.
+- `pdfinfo` dan `pdfimages -list` pada PDF contoh: lulus; 19 halaman dan 12 objek gambar tertanam terdeteksi.
 
-- Pemetaan gambar otomatis menggunakan halaman dan urutan gambar. Bila satu halaman memuat beberapa soal, gambar dibagikan berurutan sebagai kandidat dan harus diperiksa admin. Ini bukan jaminan pemahaman konteks visual.
-- Gambar yang merupakan bagian dari opsi jawaban belum dipetakan ke opsi A–E secara semantik; skema opsi saat ini menyimpan teks opsi, sedangkan gambar baru ditautkan sebagai gambar soal. Jangan gunakan hasil otomatis tanpa review untuk PDF dengan gambar opsi.
-- Ekstraksi PDF.js bergantung pada bentuk encoding gambar yang didukung browser/PDF.js. Gambar yang tidak dapat diekstrak harus diperiksa melalui sumber PDF; preview tidak menyatakan gambar tersimpan sampai upload dilakukan.
-- Jalankan migration sebelum memakai build ini. Tidak ada perubahan kebijakan RLS atau bucket; upload menggunakan bucket `community-media` yang telah dipakai fitur gambar soal sebelumnya.
+## Belum diuji / batasan
+- Belum menjalankan parser ini di browser dengan PDF contoh, jadi ekstraksi runtime PDF.js belum dinyatakan lulus end-to-end.
+- Belum menguji upload Storage dan baca ulang URL menggunakan proyek Supabase pengguna.
+- PDF dengan beberapa soal dan beberapa ilustrasi pada halaman yang sama masih memerlukan review pemetaan di preview admin; pencocokan semantik/opsi jawaban belum otomatis dijamin.
+- Belum menjalankan regresi login, token, timer, submit, scoring, dan dashboard dalam sesi Supabase nyata.
 
-## Pemeriksaan yang dilakukan dalam lingkungan ini
-
-- `node --check` terhadap seluruh inline JavaScript pada `admin.html` dan `app.html`: lulus.
-- `unzip -t` terhadap ZIP hasil: lulus.
-- Pemeriksaan statis: aturan auto-subtes TKA 1–15 `tka_bi` dan 16–30 `tka_mat` tetap ada.
-- Belum dapat diuji di lingkungan ini: upload PDF 30 soal sungguhan, render image XObject di browser, upload dan read-back Supabase Storage, persistensi setelah refresh, login peserta, timer/token/submit/scoring, serta screenshot desktop/tablet/mobile. Tidak tersedia PDF uji representatif maupun kredensial/proyek Supabase untuk menjalankan alur end-to-end.
+## Cara validasi sebelum produksi
+1. Deploy source pada staging.
+2. Buka Admin → Import PDF, pilih jalur TKA, lalu unggah PDF contoh.
+3. Pastikan gambar pada soal 16–19 dan 22–30 tampil pada preview dan periksa mapping setiap gambar.
+4. Simpan, refresh halaman, lalu periksa URL `image_url`/`image_urls` pada record `questions` dan keberadaan file pada bucket `community-media`.
+5. Buka tryout sebagai peserta dan pastikan gambar terlihat.
+6. Jalankan regression test sebelum memublikasikan tryout.
