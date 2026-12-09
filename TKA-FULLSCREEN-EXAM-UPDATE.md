@@ -1,15 +1,23 @@
-# Cognera — TKA Full-screen Exam Update
+# Cognera — TKA Fullscreen CBT Update
 
-## Changes
-- Removed the desktop sidebar toggle from the standard application header to prevent accidental desktop grid collapse; the desktop sidebar remains stable.
-- The TKA token-based exam runner now mounts a dedicated full-screen exam interface instead of the regular application shell. The left website sidebar, top navigation and dashboard layout are not rendered during the exam.
-- Added a persistent countdown timer with a low-time warning and automatic submission attempt at zero.
-- Added question-by-question navigation, answer status indicators, unanswered/answered counters, a marked-for-review state, and a submission confirmation showing unanswered count.
-- Added responsive behavior for smaller screens; the question navigator can be collapsed on mobile.
-- Existing TKA RPC names and answer payload shape are retained.
+## UI and behavior
+- The TKA token exam renders as a dedicated fullscreen interface without the normal Cognera sidebar, topbar, or tab navigation.
+- Desktop uses a left question workspace and a sticky right-side question navigator (approximately 75:25).
+- The navigator uses a compact 9-column desktop grid, status colors, and a scrollable region for long tests.
+- The status summary shows answered, unanswered, and marked-for-review totals.
+- Mobile navigation is collapsed by default and can be opened or closed from its panel toggle.
+- The question workspace avoids a large dashboard-style card and keeps answer options touch-friendly.
+- The existing Cognera logo asset (`assets/cognera.png`) is retained.
+
+## Timer and submission
+- Countdown uses the backend `started_at` returned by the existing start RPC when available and the session/tryout duration.
+- Low-time warning appears for the final five minutes.
+- The existing `submit_tka_token_attempt(p_attempt_id, p_answers)` RPC is retained for manual and automatic submission.
+- Manual submission has a confirmation dialog with the unanswered count.
+- Submission guards prevent duplicate requests. A failed request keeps the active session available for retry.
 
 ## Deployment
-Replace the hosted `app.html` with the `app.html` in this archive. No SQL migration is required for these UI changes.
+Replace `app.html` with the revised file. Keep `assets/cognera.png` at the same relative path. No SQL migration is required for these frontend changes.
 
 ## Verification
-The main inline JavaScript passes `node --check`. Please test with a valid TKA token in staging before publishing to production.
+See `COGNERA-REVISION-REPORT.md` for static checks and integration-test limitations. Supabase live and browser end-to-end tests have not been completed.
