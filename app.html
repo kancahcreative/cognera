@@ -795,6 +795,71 @@ a.pa:hover{opacity:.85}
  .tka-question-footer .tka-nav-btn{padding:0 12px;font-size:12px}
  .tka-exam-brand img{width:142px;max-height:36px}
 }
+/* CBT polish: crisp active question and prominent remaining-time display. */
+.tka-number{
+  width:100%;
+  min-height:42px;
+  aspect-ratio:1;
+  border:1px solid #dfe3e8;
+  border-radius:9px;
+  background:#fff;
+  color:#191b20;
+  font-size:13px;
+  font-weight:800;
+  line-height:1;
+  padding:0;
+  appearance:none;
+  -webkit-appearance:none;
+  box-shadow:none;
+  outline:none;
+  transform:none;
+}
+.tka-number.current,
+.tka-number.current:focus,
+.tka-number.current:focus-visible{
+  border:2px solid #191b20;
+  outline:0 !important;
+  outline-offset:0;
+  box-shadow:none !important;
+  border-radius:9px;
+}
+.tka-number:focus,
+.tka-number:focus-visible{outline:none;box-shadow:none}
+.tka-exam-clock{
+  gap:11px;
+  padding:9px 16px;
+  border:0;
+  border-radius:12px;
+  background:#fff5c9;
+  color:#191b20;
+}
+.tka-exam-clock small{
+  font-size:10px;
+  color:#6e5a13;
+  font-weight:800;
+  letter-spacing:.08em;
+}
+.tka-exam-clock strong{
+  font-size:27px;
+  line-height:1;
+  letter-spacing:-.025em;
+  font-weight:900;
+}
+.tka-exam-brand-copy{display:none}
+.tka-exam-meta p{display:none}
+@media(max-width:900px){
+  .tka-exam-clock{padding:8px 12px;gap:8px}
+  .tka-exam-clock small{display:block;font-size:9px}
+  .tka-exam-clock strong{font-size:24px}
+}
+@media(max-width:560px){
+  .tka-number{min-height:40px;font-size:12px;border-radius:8px}
+  .tka-number.current,.tka-number.current:focus,.tka-number.current:focus-visible{border-radius:8px}
+  .tka-exam-clock{padding:8px 10px;gap:6px;border-radius:10px}
+  .tka-exam-clock small{font-size:8px}
+  .tka-exam-clock strong{font-size:21px}
+}
+
 
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
 <style id="cg-align-with-sections">
@@ -3588,13 +3653,13 @@ function viewTkaRun(){
   const logo='assets/cognera.png';
   const html=`<div class="tka-exam" id="tkaExam">
     <header class="tka-exam-head">
-      <div class="tka-exam-brand"><img src="${logo}" alt="Cognera"><div class="tka-exam-brand-copy"><b>${esc(s.title||'Tryout TKA')}</b><span>Peserta sedang mengerjakan</span></div></div>
+      <div class="tka-exam-brand"><img src="${logo}" alt="Cognera"></div>
       <button type="button" class="tka-mobile-nav-toggle" id="tkaMobileNavToggle">Soal</button>
       <div class="tka-exam-clock" id="tkaClock"><small>SISA WAKTU</small><strong id="tkaTimer">--:--</strong></div>
     </header>
     <div class="tka-exam-layout">
       <main class="tka-exam-main">
-        <div class="tka-exam-meta"><div><h1>${esc(s.title||'Tryout TKA')}</h1><p>${esc(s.participantName||'Peserta')} · ${questions.length} soal</p></div><span class="chip y" id="tkaProgressText">Soal 1 dari ${questions.length}</span></div>
+        <div class="tka-exam-meta"><div><h1>${esc(s.title||'Tryout TKA')}</h1></div><span class="chip y" id="tkaProgressText">Soal 1 dari ${questions.length}</span></div>
         <div class="tka-exam-progress"><i id="tkaProgressBar" style="width:${100/questions.length}%"></i></div>
         <div id="tkaQuestionHost"></div>
         <div class="tka-run-message" id="tkaRunMessage" role="status"></div>
