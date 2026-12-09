@@ -1493,7 +1493,7 @@ async function loadRemoteTryouts(){
     const ids=rows.map(x=>x.id).filter(Boolean);
     let qs=[];
     if(ids.length){
-      const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,answer,correct_answer,explanation,points,active,image_url,tryout_id').in('tryout_id',ids).order('id',{ascending:true});
+      const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,answer,correct_answer,explanation,points,active,image_url,image_urls,tryout_id').in('tryout_id',ids).order('id',{ascending:true});
       if(error) throw error;
       qs=Array.isArray(data)?data:[];
     }
@@ -1525,7 +1525,7 @@ async function loadRemotePdfMaterials(){if(!SB||REMOTE_PDF_MATERIALS_LOADED)retu
 async function loadRemoteDrillQuestions(){
   if(!SB || REMOTE_DRILL_LOADED) return;
   try{
-    const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,answer,correct_answer,explanation,points,active,image_url,created_at').eq('kind','drill').is('tryout_id',null).eq('active',true).order('created_at',{ascending:false});
+    const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,answer,correct_answer,explanation,points,active,image_url,image_urls,created_at').eq('kind','drill').is('tryout_id',null).eq('active',true).order('created_at',{ascending:false});
     if(error) throw error;
     (data||[]).forEach(x=>{
       const meta=x.options&&typeof x.options==='object'&&!Array.isArray(x.options)?x.options:{};
@@ -2345,7 +2345,7 @@ function renderRun(){
       <section class="card" aria-live="polite"><div class="row between wrapflex mb16"><span class="chip y">${SUB[q.s].n} · ${idxIn}/${sameSub.length}</span><span class="muted small">Soal ${A.cur+1} dari ${total}</span></div>
         ${q.p?`<div class="passage">${esc(q.p)}</div>`:''}
         <div class="qtext">${esc(q.q)}</div>
-        ${q.image_url?`<img src="${esc(q.image_url)}" alt="Ilustrasi soal" style="max-width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0">`:''}
+        ${(Array.isArray(q.image_urls)&&q.image_urls.length?q.image_urls:(q.image_url?[q.image_url]:[])).map((url,j)=>`<img src="${esc(url)}" alt="Ilustrasi soal ${j+1}" loading="lazy" decoding="async" style="display:block;max-width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0">`).join('')}
         ${questionInput(q,pick,false)}
         <div class="row mt16"><button class="btn btn-ghost btn-sm" data-act="run-flag">${ic('flag')}${A.flags[q.id]?'Hapus tanda ragu':'Tandai ragu-ragu'}</button>${pick!=null?`<button class="btn btn-ghost btn-sm" data-act="run-clear">Hapus jawaban</button>`:''}</div>
       </section>
@@ -2442,7 +2442,7 @@ function renderDrill(){
     <section class="card mt12" style="max-width:760px" aria-live="polite">
       <div class="row between wrapflex mb16"><span class="chip y">${SUB[q.s]?.n||q.s}</span><span class="muted small">Soal ${D.i+1} dari ${total}</span></div>
       <div class="bar mb16"><i style="width:${pct(D.i,total)}%"></i></div>
-      ${q.p?`<div class="passage">${esc(q.p)}</div>`:''}<div class="qtext">${esc(q.q)}</div>${q.image_url?`<img src="${esc(q.image_url)}" alt="Ilustrasi soal" style="max-width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0">`:''}
+      ${q.p?`<div class="passage">${esc(q.p)}</div>`:''}<div class="qtext">${esc(q.q)}</div>${(Array.isArray(q.image_urls)&&q.image_urls.length?q.image_urls:(q.image_url?[q.image_url]:[])).map((url,j)=>`<img src="${esc(url)}" alt="Ilustrasi soal ${j+1}" loading="lazy" decoding="async" style="display:block;max-width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0">`).join('')}
       ${drillInput}
       ${D.checked?`<div class="explain"><b>${type==='essay'?'Jawaban tersimpan untuk diperiksa manual.':qCorrect(q,D.picked)?'Benar.':'Belum tepat.'}</b> ${esc(q.e||'')}${q.pts&&Number.isInteger(D.picked)?` <span class="chip" style="margin-left:4px">Skor jawabanmu: ${q.pts[D.picked]}</span>`:''}</div>
         <div class="row mt16 wrapflex"><a class="btn btn-ghost" href="#/nera?q=${q.id}">${ic('spark')}Tanya Nera</a><button class="btn btn-ink grow" data-act="drill-next">${D.i+1<total?'Soal berikutnya':'Lihat ringkasan'}</button></div>`
@@ -3588,7 +3588,7 @@ function openBlogPost(index){const posts=BLOG_FILTER==='Semua'?BLOG_POSTS:BLOG_P
 /* ===== TRYOUT TKA TANPA LOGIN MELALUI TOKEN ===== */
 let TKA_ACTIVE_SESSION=null;let TKA_TIMER_INTERVAL=null;let TKA_PENDING_TOKEN=null;let TKA_PENDING_TRYOUT=null;
 async function loadTkaQuestions(tryoutId){
-  const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,answer,correct_answer,image_url').eq('tryout_id',tryoutId).eq('active',true).eq('kind','tryout').order('id',{ascending:true});
+  const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,answer,correct_answer,image_url,image_urls').eq('tryout_id',tryoutId).eq('active',true).eq('kind','tryout').order('id',{ascending:true});
   if(error) throw error;
   return (Array.isArray(data)?data:[]).map(q=>{const meta=q.options&&typeof q.options==='object'&&!Array.isArray(q.options)?q.options:{};return {...q,type:String(meta.type||'single_choice'),options:Array.isArray(q.options)?q.options:(Array.isArray(meta.choices)?meta.choices:Object.values(meta).filter(v=>typeof v==='string'))};});
 }
@@ -3687,7 +3687,7 @@ function viewTkaRun(){
       <div class="tka-question-top"><span class="tka-question-index">PERTANYAAN ${String(i+1).padStart(2,'0')} / ${questions.length}</span><button type="button" class="tka-mark-btn ${s.marked.includes(q.id)?'active':''}" id="tkaMarkBtn">${s.marked.includes(q.id)?'★ Ditandai ragu-ragu':'☆ Tandai ragu-ragu'}</button></div>
       ${q.passage?`<div class="tka-passage">${esc(q.passage)}</div>`:''}
       <div class="tka-question-body">${esc(q.body||q.text||'')}</div>
-      ${q.image_url?`<img class="tka-question-image" src="${esc(q.image_url)}" alt="Ilustrasi soal">`:''}
+      ${(Array.isArray(q.image_urls)&&q.image_urls.length?q.image_urls:(q.image_url?[q.image_url]:[])).map((url,j)=>`<img class="tka-question-image" src="${esc(url)}" alt="Ilustrasi soal ${j+1}" loading="eager" decoding="async">`).join('')}
       ${q.type==='multiple_choice'?'<p class="muted small">Pilih semua jawaban yang benar. Kamu dapat memilih lebih dari satu.</p>':''}
       <div class="tka-options">${choices.map((c,j)=>{const multi=q.type==='multiple_choice',picked=multi?(Array.isArray(selected)&&selected.includes(j)):String(selected)===String(j);return `<label class="tka-option ${picked?'selected':''}"><input type="${multi?'checkbox':'radio'}" name="tkaChoice" value="${j}" ${picked?'checked':''}><span class="tka-option-letter">${String.fromCharCode(65+j)}</span><span class="tka-option-text">${esc(c)}</span></label>`}).join('')||'<p class="muted">Pilihan jawaban belum tersedia. Hubungi pengawas.</p>'}</div>
     </section>
@@ -6073,5 +6073,11 @@ document.addEventListener('submit',async e=>{
     min-width:32px!important;
   }
 }
+
+/* TKA navigation: grid tracks and button boxes remain square at every breakpoint. */
+.tka-number-grid{grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:6px;align-items:start;}
+.tka-number-grid .tka-number{display:grid;place-items:center;width:100%;height:auto;min-width:0;min-height:0;aspect-ratio:1 / 1;box-sizing:border-box;padding:0;line-height:1;flex:none;}
+@media(max-width:900px){.tka-number-grid{grid-template-columns:repeat(auto-fill,minmax(32px,1fr));gap:6px}}
+@media(max-width:560px){.tka-number-grid{grid-template-columns:repeat(auto-fill,minmax(32px,1fr));gap:6px}.tka-number-grid .tka-number{min-height:0;font-size:12px}}
 </style>
 
