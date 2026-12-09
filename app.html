@@ -2343,9 +2343,9 @@ function renderRun(){
       <button class="btn btn-ink btn-sm" data-act="run-finish">Selesai</button></div></div>
     <div class="wrap runGrid">
       <section class="card" aria-live="polite"><div class="row between wrapflex mb16"><span class="chip y">${SUB[q.s].n} · ${idxIn}/${sameSub.length}</span><span class="muted small">Soal ${A.cur+1} dari ${total}</span></div>
+        ${(Array.isArray(q.image_urls)&&q.image_urls.length?q.image_urls:(q.image_url?[q.image_url]:[])).map((url,j)=>`<img src="${esc(url)}" alt="Ilustrasi soal ${j+1}" loading="lazy" decoding="async" style="display:block;max-width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0">`).join('')}
         ${q.p?`<div class="passage">${esc(q.p)}</div>`:''}
         <div class="qtext">${esc(q.q)}</div>
-        ${(Array.isArray(q.image_urls)&&q.image_urls.length?q.image_urls:(q.image_url?[q.image_url]:[])).map((url,j)=>`<img src="${esc(url)}" alt="Ilustrasi soal ${j+1}" loading="lazy" decoding="async" style="display:block;max-width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0">`).join('')}
         ${questionInput(q,pick,false)}
         <div class="row mt16"><button class="btn btn-ghost btn-sm" data-act="run-flag">${ic('flag')}${A.flags[q.id]?'Hapus tanda ragu':'Tandai ragu-ragu'}</button>${pick!=null?`<button class="btn btn-ghost btn-sm" data-act="run-clear">Hapus jawaban</button>`:''}</div>
       </section>
