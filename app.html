@@ -1493,7 +1493,7 @@ async function loadRemoteTryouts(){
     const ids=rows.map(x=>x.id).filter(Boolean);
     let qs=[];
     if(ids.length){
-      const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,answer,correct_answer,explanation,points,active,tryout_id').in('tryout_id',ids).order('id',{ascending:true});
+      const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,answer,correct_answer,explanation,points,active,image_url,tryout_id').in('tryout_id',ids).order('id',{ascending:true});
       if(error) throw error;
       qs=Array.isArray(data)?data:[];
     }
@@ -3588,9 +3588,9 @@ function openBlogPost(index){const posts=BLOG_FILTER==='Semua'?BLOG_POSTS:BLOG_P
 /* ===== TRYOUT TKA TANPA LOGIN MELALUI TOKEN ===== */
 let TKA_ACTIVE_SESSION=null;let TKA_TIMER_INTERVAL=null;let TKA_PENDING_TOKEN=null;let TKA_PENDING_TRYOUT=null;
 async function loadTkaQuestions(tryoutId){
-  const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,image_url').eq('tryout_id',tryoutId).eq('active',true).eq('kind','tryout').order('id',{ascending:true});
+  const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,answer,correct_answer,image_url').eq('tryout_id',tryoutId).eq('active',true).eq('kind','tryout').order('id',{ascending:true});
   if(error) throw error;
-  return (Array.isArray(data)?data:[]).map(q=>({...q,options:Array.isArray(q.options)?q.options:(q.options&&Array.isArray(q.options.choices)?q.options.choices:Object.values(q.options||{}).filter((v)=>typeof v==='string'))}));
+  return (Array.isArray(data)?data:[]).map(q=>{const meta=q.options&&typeof q.options==='object'&&!Array.isArray(q.options)?q.options:{};return {...q,type:String(meta.type||'single_choice'),options:Array.isArray(q.options)?q.options:(Array.isArray(meta.choices)?meta.choices:Object.values(meta).filter(v=>typeof v==='string'))};});
 }
 async function viewTkaToken(tryoutId){
   if(!SB)return mount(shell('tryout',`<section class="card" style="max-width:620px;margin:32px auto;text-align:center"><h2>Layanan belum tersedia</h2><p class="muted">Koneksi ke layanan tryout belum tersedia. Coba lagi nanti.</p></section>`));
@@ -3679,7 +3679,7 @@ function viewTkaRun(){
   mount(html);
   const host=document.querySelector('#tkaQuestionHost');
   const numberGrid=document.querySelector('#tkaNumberGrid');
-  const answeredCount=()=>questions.filter(q=>s.answers[q.id]!==undefined&&s.answers[q.id]!==null&&s.answers[q.id]!=='').length;
+  const hasTkaAnswer=q=>{const v=s.answers[q.id];return Array.isArray(v)?v.length>0:v!==undefined&&v!==null&&v!==''};const answeredCount=()=>questions.filter(hasTkaAnswer).length;
   const renderQuestion=()=>{
     const i=s.currentIndex,q=questions[i],choices=Array.isArray(q.options)?q.options:[];
     const selected=s.answers[q.id];
@@ -3688,12 +3688,14 @@ function viewTkaRun(){
       ${q.passage?`<div class="tka-passage">${esc(q.passage)}</div>`:''}
       <div class="tka-question-body">${esc(q.body||q.text||'')}</div>
       ${q.image_url?`<img class="tka-question-image" src="${esc(q.image_url)}" alt="Ilustrasi soal">`:''}
-      <div class="tka-options">${choices.map((c,j)=>`<label class="tka-option ${String(selected)===String(j)?'selected':''}"><input type="radio" name="tkaChoice" value="${j}" ${String(selected)===String(j)?'checked':''}><span class="tka-option-letter">${String.fromCharCode(65+j)}</span><span class="tka-option-text">${esc(c)}</span></label>`).join('')||'<p class="muted">Pilihan jawaban belum tersedia. Hubungi pengawas.</p>'}</div>
+      ${q.type==='multiple_choice'?'<p class="muted small">Pilih semua jawaban yang benar. Kamu dapat memilih lebih dari satu.</p>':''}
+      <div class="tka-options">${choices.map((c,j)=>{const multi=q.type==='multiple_choice',picked=multi?(Array.isArray(selected)&&selected.includes(j)):String(selected)===String(j);return `<label class="tka-option ${picked?'selected':''}"><input type="${multi?'checkbox':'radio'}" name="tkaChoice" value="${j}" ${picked?'checked':''}><span class="tka-option-letter">${String.fromCharCode(65+j)}</span><span class="tka-option-text">${esc(c)}</span></label>`}).join('')||'<p class="muted">Pilihan jawaban belum tersedia. Hubungi pengawas.</p>'}</div>
     </section>
     <div class="tka-question-footer"><button type="button" class="tka-nav-btn" id="tkaPrevBtn" ${i===0?'disabled':''}>← Sebelumnya</button><button type="button" class="tka-nav-btn primary" id="tkaNextBtn">${i===questions.length-1?'Kembali ke awal':'Soal berikutnya →'}</button></div>`;
     host.querySelectorAll('input[name="tkaChoice"]').forEach(input=>input.addEventListener('change',()=>{
-      s.answers[q.id]=input.value;
-      host.querySelectorAll('.tka-option').forEach((el,j)=>el.classList.toggle('selected',String(j)===String(input.value)));
+      if(q.type==='multiple_choice'){const selectedNow=Array.isArray(s.answers[q.id])?[...s.answers[q.id]]:[];const v=Number(input.value),at=selectedNow.indexOf(v);if(input.checked&&at<0)selectedNow.push(v);if(!input.checked&&at>=0)selectedNow.splice(at,1);if(selectedNow.length)s.answers[q.id]=selectedNow.sort((a,b)=>a-b);else delete s.answers[q.id];}
+      else s.answers[q.id]=input.value;
+      host.querySelectorAll('.tka-option').forEach((el,j)=>{const on=q.type==='multiple_choice'?(Array.isArray(s.answers[q.id])&&s.answers[q.id].includes(j)):String(s.answers[q.id])===String(j);el.classList.toggle('selected',on)});
       syncNavigation();
     }));
     document.querySelector('#tkaMarkBtn').onclick=()=>{
@@ -3711,7 +3713,7 @@ function viewTkaRun(){
     document.querySelector('#tkaMarkedCount').textContent=s.marked.length;
     document.querySelector('#tkaUnansweredCount').textContent=questions.length-count;
     document.querySelector('#tkaPanelCount').textContent=`${count} dari ${questions.length} dijawab`;
-    numberGrid.innerHTML=questions.map((q,i)=>`<button type="button" class="tka-number ${s.answers[q.id]!==undefined&&s.answers[q.id]!==null&&s.answers[q.id]!==''?'answered':''} ${s.marked.includes(q.id)?'marked':''} ${i===s.currentIndex?'current':''}" data-index="${i}" aria-label="Buka soal ${i+1}${s.marked.includes(q.id)?', ditandai ragu-ragu':''}${s.answers[q.id]!==undefined&&s.answers[q.id]!==null&&s.answers[q.id]!==''?', sudah dijawab':', belum dijawab'}" title="${s.marked.includes(q.id)?'Ragu-ragu · ':''}${s.answers[q.id]!==undefined&&s.answers[q.id]!==null&&s.answers[q.id]!==''?'Sudah dijawab':'Belum dijawab'}">${i+1}</button>`).join('');
+    numberGrid.innerHTML=questions.map((q,i)=>`<button type="button" class="tka-number ${hasTkaAnswer(q)?'answered':''} ${s.marked.includes(q.id)?'marked':''} ${i===s.currentIndex?'current':''}" data-index="${i}" aria-label="Buka soal ${i+1}${s.marked.includes(q.id)?', ditandai ragu-ragu':''}${hasTkaAnswer(q)?', sudah dijawab':', belum dijawab'}" title="${s.marked.includes(q.id)?'Ragu-ragu · ':''}${hasTkaAnswer(q)?'Sudah dijawab':'Belum dijawab'}">${i+1}</button>`).join('');
     numberGrid.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{s.currentIndex=Number(btn.dataset.index);renderQuestion();syncNavigation();if(window.matchMedia('(max-width:900px)').matches)document.querySelector('#tkaExamPanel').classList.remove('mobile-open');});
   };
   let tkaViolationHandling=false;
