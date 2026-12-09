@@ -3446,7 +3446,13 @@ async function viewTkaToken(tryoutId){
       const {data,error}=await SB.rpc('validate_tka_token',{p_token:token,p_tryout_id:String(t.id)});
       if(error)throw error;if(!data?.valid)throw new Error(data?.message||'Kode akses tidak dapat digunakan untuk tryout ini.');
       TKA_PENDING_TOKEN=token;TKA_PENDING_TRYOUT={...t,...data};viewTkaParticipantForm();
-    }catch(err){const m=document.querySelector('#tkaTokenMessage');if(m)m.textContent=String(err.message||'').includes('Token')?err.message:'Terjadi kendala saat memeriksa kode. Periksa koneksi lalu coba lagi.';btn.disabled=false;btn.textContent='Verifikasi token';}
+    }catch(err){
+      const m=document.querySelector('#tkaTokenMessage');
+      const detail=[err?.message,err?.code?`Kode: ${err.code}`:null,err?.details,err?.hint?`Petunjuk: ${err.hint}`:null].filter(Boolean).join(' · ');
+      if(m)m.textContent=detail||'Verifikasi token gagal. Periksa koneksi dan konfigurasi database TKA.';
+      console.error('[TKA token validation]',err);
+      btn.disabled=false;btn.textContent='Verifikasi token';
+    }
   };
 }
 function viewTkaParticipantForm(){

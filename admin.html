@@ -120,8 +120,9 @@ const CFG={URL:'https://azjseobcambbbllqlqxx.supabase.co',KEY:'eyJhbGciOiJIUzI1N
 const SB=supabase.createClient(CFG.URL,CFG.KEY);SB.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')setTimeout(showPasswordRecovery,0)});const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=x=>x?new Date(x).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'—';
 const SUBS={pu:'Penalaran Umum',ppu:'Pengetahuan & Pemahaman Umum',pbm:'Pemahaman Bacaan & Menulis',pk:'Pengetahuan Kuantitatif',lbi:'Literasi Bahasa Indonesia',lbe:'Literasi Bahasa Inggris',pm:'Penalaran Matematika',twk:'TWK',tiu:'TIU',tkp:'TKP',tpav:'TPA Verbal',tpan:'TPA Numerik'};
 let VALID_SUBTESTS=[];
-async function loadValidSubtests(){const r=await SB.from('subtests').select('*').order('code');if(r.error)throw r.error;VALID_SUBTESTS=(r.data||[]).map(x=>({code:String(x.code),name:String(x.name||x.title||SUBS[String(x.code).toLowerCase()]||x.code)}));return VALID_SUBTESTS;}
+async function loadValidSubtests(){const r=await SB.from('subtests').select('*').order('code');if(r.error)throw r.error;VALID_SUBTESTS=(r.data||[]).map(x=>({code:String(x.code),name:String(x.name||x.title||SUBS[String(x.code).toLowerCase()]||x.code),jalur:String(x.jalur||'').toLowerCase()}));return VALID_SUBTESTS;}
 function subtestOptions(selected=''){return '<option value="all">Semua soal (otomatis)</option>'+VALID_SUBTESTS.map(x=>`<option value="${esc(x.code)}" ${selected===x.code?'selected':''}>${esc(x.name)}</option>`).join('');}
+function questionSubtestOptions(selected='',jalur=''){const path=String(jalur||'').trim().toLowerCase();const list=VALID_SUBTESTS.filter(x=>!path||!x.jalur||x.jalur===path);const chosen=String(selected||list[0]?.code||'');if(!list.length)return '<option value="">Belum ada subtes untuk jalur ini</option>';return list.map(x=>`<option value="${esc(x.code)}" ${chosen===x.code?'selected':''}>${esc(x.name)}</option>`).join('');}
 function validSubtest(code){const c=String(code||'').trim().toLowerCase();const hit=VALID_SUBTESTS.find(x=>x.code.toLowerCase()===c);return hit?hit.code:'';}
 function detectSubtestFromText(text){const t=String(text||'').toLowerCase();const aliases={pu:['penalaran umum'],ppu:['pengetahuan dan pemahaman umum','pengetahuan & pemahaman umum'],pbm:['pemahaman bacaan dan menulis','pemahaman bacaan & menulis'],pk:['pengetahuan kuantitatif'],lbi:['literasi bahasa indonesia'],lbe:['literasi bahasa inggris'],pm:['penalaran matematika'],twk:['tes wawasan kebangsaan'],tiu:['tes intelegensia umum'],tkp:['tes karakteristik pribadi']};for(const [code,arr] of Object.entries(aliases)){if(arr.some(a=>t.includes(a))&&validSubtest(code))return code;}return '';}
 const JAL={utbk:'UTBK',kedinasan:'Kedinasan',mandiri:'Mandiri',tka:'TKA'};
@@ -269,13 +270,13 @@ async function uploadQuestionImage(file){
  if(up.error)throw up.error;
  return SB.storage.from('community-media').getPublicUrl(path).data.publicUrl;
 }
-function questionEditorBody(r={}){
+function questionEditorBody(r={},jalur=''){
  const meta=r.options&&typeof r.options==='object'&&!Array.isArray(r.options)?r.options:{};
  const opts=Array.isArray(r.options)?r.options:(Array.isArray(meta.choices)?meta.choices:[]);
  const type=String(meta.type||r.type||'single_choice'); const img=r.image_url||'';
  return `<form id="qe"><div class="formgrid">
  <div class="field"><label>Jenis soal</label><select name="qtype"><option value="single_choice" ${type==='single_choice'?'selected':''}>Pilihan ganda</option><option value="multiple_choice" ${type==='multiple_choice'?'selected':''}>Pilihan ganda kompleks</option><option value="short_text" ${type==='short_text'?'selected':''}>Isian singkat</option><option value="essay" ${type==='essay'?'selected':''}>Isian panjang / uraian</option></select></div>
- <div class="field"><label>Subtes</label><select name="subtest">${subtestOptions(r.subtest)}</select></div>
+ <div class="field"><label>Subtes</label><select name="subtest">${questionSubtestOptions(r.subtest,jalur)}</select></div>
  <div class="field full"><label>Pertanyaan</label><textarea name="body" rows="7">${esc(cleanQuestionText(r.body||r.text||''))}</textarea></div>
  <div id="choiceFields" class="field full" style="display:${type==='single_choice'||type==='multiple_choice'?'block':'none'}"><div class="formgrid">${['A','B','C','D','E'].map((k,i)=>`<div class="field"><label>Opsi ${k}</label><textarea name="o${i}" rows="3">${esc(cleanQuestionText(opts[i]||''))}</textarea></div>`).join('')}</div></div>
  <div class="field full"><label>Kunci jawaban</label><input name="correct_text" value="${esc(r.correct_answer||(['A','B','C','D','E'][Number(r.answer)]||''))}" placeholder="PG: A atau A,C · Isian: jawaban benar · Uraian: rubrik/kunci"></div>
@@ -290,12 +291,14 @@ async function saveQuestionFromForm(m,r,tryoutId){
  const options=[0,1,2,3,4].map(i=>cleanQuestionText(f.elements['o'+i].value)).filter(Boolean);
  if((type==='single_choice'||type==='multiple_choice')&&options.length<2)return toast('Minimal isi 2 opsi jawaban.');
  let image_url=r?.image_url||'';const file=f.elements.image.files?.[0];if(file){try{image_url=await uploadQuestionImage(file)}catch(e){return toast('Gagal upload gambar: '+e.message)}}
+ const selectedSubtest=validSubtest(f.elements.subtest.value);
+ if(!selectedSubtest)return toast('Subtes belum tersedia untuk jalur tryout ini. Tambahkan subtes terlebih dahulu di tabel subtests.');
  const key=cleanQuestionText(f.elements.correct_text.value);
  let answer=-1, correct_answer=key;
  if(type==='single_choice'){const L=(key.match(/[ABCDE]/i)||[])[0]?.toUpperCase();answer=L?['A','B','C','D','E'].indexOf(L):-1;correct_answer=L||key;}
  if(type==='multiple_choice'){answer=-1;correct_answer=(key.toUpperCase().match(/[ABCDE]/g)||[]).join(',');}
  const storedOptions=type==='single_choice'?options:{type,choices:options};
- const o={body,text:body,options:storedOptions,answer,correct_answer:correct_answer||null,subtest:f.elements.subtest.value,active:f.elements.active.value==='true',explanation:cleanQuestionText(f.elements.explanation.value),image_url:image_url||null};
+ const o={body,text:body,options:storedOptions,answer,correct_answer:correct_answer||null,subtest:selectedSubtest,active:f.elements.active.value==='true',explanation:cleanQuestionText(f.elements.explanation.value),image_url:image_url||null};
  const res=r?.id?await SB.from('questions').update(o).eq('id',r.id):await SB.from('questions').insert({tryout_id:tryoutId,kind:tryoutId?'tryout':'drill',...o});
  if(res.error)return toast(res.error.message);return true;
 }
@@ -308,13 +311,13 @@ async function questionsForTryout(t){
  let rows=[...(data||[])];
  const render=()=>{const q=(m.querySelector('#qSearch').value||'').toLowerCase();const rr=rows.filter(r=>!q||JSON.stringify(r).toLowerCase().includes(q));m.querySelector('#tqTable tbody').innerHTML=rr.map((r,i)=>{const ans=['A','B','C','D','E'][Number(r.answer)]||r.correct_answer||'—';return `<tr><td>${i+1}</td><td style="min-width:300px">${esc(cleanQuestionText(r.body||r.text||'')).slice(0,220)}</td><td>${esc(r.subtest||'—')}</td><td>${esc((r.options&&r.options.type)||'Pilihan ganda')}</td><td><b>${ans}</b></td><td>${r.image_url?'<span class="badge g">Ada</span>':'—'}</td><td>${r.active?'<span class="badge g">Aktif</span>':'<span class="badge y">Review</span>'}</td><td><button class="btn sm" data-edit-q="${r.id}">Edit</button> <button class="btn sm red" data-del-q="${r.id}">Hapus</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">Belum ada soal.</td></tr>'};
  render();m.querySelector('#qSearch').oninput=render;
- m.querySelector('#addQuestion').onclick=async()=>{const em=modal('Tambah soal',questionEditorBody({active:true}),'<button type="button" class="btn" data-close>Batal</button><button type="button" class="btn y" id="saveNewQ">Tambah soal</button>');em.querySelector('#saveNewQ').onclick=async()=>{const ok=await saveQuestionFromForm(em,null,t.id);if(!ok)return;const latest=await SB.from('questions').select('id,subtest,body,text,options,answer,correct_answer,explanation,tryout_id,active,image_url').eq('tryout_id',t.id).order('id',{ascending:true});if(latest.error)return toast(latest.error.message);rows=latest.data||[];em.remove();render();toast('Soal berhasil ditambahkan')};};
+ m.querySelector('#addQuestion').onclick=async()=>{const em=modal('Tambah soal',questionEditorBody({active:true},t.jalur),'<button type="button" class="btn" data-close>Batal</button><button type="button" class="btn y" id="saveNewQ">Tambah soal</button>');em.querySelector('#saveNewQ').onclick=async()=>{const ok=await saveQuestionFromForm(em,null,t.id);if(!ok)return;const latest=await SB.from('questions').select('id,subtest,body,text,options,answer,correct_answer,explanation,tryout_id,active,image_url').eq('tryout_id',t.id).order('id',{ascending:true});if(latest.error)return toast(latest.error.message);rows=latest.data||[];em.remove();render();toast('Soal berhasil ditambahkan')};};
  m.querySelector('#tqTable').onclick=async e=>{
   const eb=e.target.closest('[data-edit-q]');
   const db=e.target.closest('[data-del-q]');
   if(db){const id=db.dataset.delQ;const r=rows.find(x=>String(x.id)===String(id));if(!r)return;if(!confirm(`Hapus soal #${id}? Soal akan dihapus permanen.`))return;const del=await SB.from('questions').delete().eq('id',id);if(del.error)return toast(del.error.message);rows=rows.filter(x=>String(x.id)!==String(id));render();toast('Soal dihapus');return}
   if(!eb)return;const r=rows.find(x=>String(x.id)===String(eb.dataset.editQ));if(!r)return;
-  const em=modal('Edit soal #'+r.id,questionEditorBody(r),'<button type="button" class="btn" data-close>Batal</button><button type="button" class="btn y" id="saveQE">Simpan perubahan</button>');
+  const em=modal('Edit soal #'+r.id,questionEditorBody(r,t.jalur),'<button type="button" class="btn" data-close>Batal</button><button type="button" class="btn y" id="saveQE">Simpan perubahan</button>');
   em.querySelector('#saveQE').onclick=async()=>{const ok=await saveQuestionFromForm(em,r,t.id);if(!ok)return;Object.assign(r,{body:cleanQuestionText(em.querySelector('[name="body"]').value),text:cleanQuestionText(em.querySelector('[name="body"]').value)});em.remove();render();toast('Soal diperbarui')};
  };
 }
@@ -456,7 +459,9 @@ async function tkaTokensPage(){
   SB.from('tka_access_tokens').select('id,token_code,label,tryout_id,usage_limit,used_count,expires_at,active,created_at').order('created_at',{ascending:false}).limit(500),
   SB.from('tka_token_attempts').select('id,token_id,tryout_id,participant_name,school,started_at,submitted_at,score,status').order('started_at',{ascending:false}).limit(1000)
  ]);
- if(tr.error)return toast('Gagal memuat tryout: '+tr.error.message);if(tk.error)return toast('Jalankan migrasi SQL TKA terlebih dahulu: '+tk.error.message);if(at.error)return toast(at.error.message);
+ if(tr.error)return toast('Gagal memuat tryout: '+tr.error.message);
+ if(tk.error){page.innerHTML=`<div class="card"><div class="cardbody"><b>Daftar token TKA gagal dimuat.</b><p class="muted">${esc(tk.error.message)} ${tk.error.code?`(kode ${esc(tk.error.code)})`:''}</p><p class="muted small">Periksa migration tabel <b>tka_access_tokens</b>, kolom <b>token_code</b>, dan policy SELECT untuk akun admin.</p><button class="btn sm" id="retryTkaTokens">Coba lagi</button></div></div>`;page.querySelector('#retryTkaTokens').onclick=()=>tkaTokensPage();return;}
+ if(at.error)return toast('Gagal memuat hasil peserta TKA: '+at.error.message);
  const tryouts=(tr.data||[]).filter(x=>String(x.jalur||'').toLowerCase()==='tka'),tokens=tk.data||[],attempts=at.data||[], names=Object.fromEntries((tr.data||[]).map(x=>[x.id,x.title]));
  page.innerHTML=`<div class="section-head"><div><h2>🎟️ Akses Tryout TKA</h2><div class="muted">Token khusus TKA. Peserta tidak perlu login, berlangganan Premium, atau memenuhi syarat promosi tryout umum.</div></div><button class="btn y" id="newTkaToken">+ Buat token</button></div>
  <div class="grid3"><div class="card"><div class="cardbody"><div class="muted">Token aktif</div><strong style="font-size:30px">${tokens.filter(x=>x.active&&(!x.expires_at||new Date(x.expires_at)>new Date())&&x.used_count<x.usage_limit).length}</strong></div></div><div class="card"><div class="cardbody"><div class="muted">Total penggunaan</div><strong style="font-size:30px">${tokens.reduce((a,x)=>a+Number(x.used_count||0),0)}</strong></div></div><div class="card"><div class="cardbody"><div class="muted">Peserta</div><strong style="font-size:30px">${attempts.length}</strong></div></div></div>
@@ -486,11 +491,13 @@ async function createTkaToken(tryouts){
    lastError=error;
    if(!/duplicate|unique|already exists/i.test(String(error.message||'')))break;
   }
-  if(!created){btn.disabled=false;btn.textContent='Buat token';return toast(lastError?.message||'Token gagal dibuat. Coba lagi.');}
+  if(!created){btn.disabled=false;btn.textContent='Buat token';const detail=[lastError?.message,lastError?.code?`Kode: ${lastError.code}`:null,lastError?.details,lastError?.hint?`Petunjuk: ${lastError.hint}`:null].filter(Boolean).join(' · ');return toast(detail||'Token gagal dibuat. Periksa konfigurasi database TKA.');}
+  const {data:visibleToken,error:readBackError}=await SB.from('tka_access_tokens').select('id,token_code').eq('token_code',token).maybeSingle();
+  const listWarning=readBackError?`Token berhasil diterbitkan oleh database, tetapi pemeriksaan daftar admin gagal: ${readBackError.message}. Periksa policy SELECT admin dan migration token_code.`:!visibleToken?`Token berhasil diterbitkan, tetapi belum terbaca kembali pada daftar admin. Periksa policy SELECT pada tka_access_tokens.`:'';
   m.remove();
-  const d=modal('Token berhasil dibuat',`<div class="notice">Simpan kode ini dan bagikan kepada peserta. Kode juga tersimpan di panel admin sehingga dapat dilihat kembali oleh admin.</div><div class="row" style="align-items:center;gap:10px"><span class="chip y" style="font-weight:900">CGNR</span><div class="field grow"><label>Kode akses</label><input id="createdTkaToken" readonly value="${esc(token)}" style="letter-spacing:3px;font-weight:900"></div></div><p class="muted small">Kode akses terdiri dari empat karakter; label CGNR bukan bagian dari kode.</p>`,`<button class="btn y" id="copyTkaToken">Salin token</button><button class="btn" data-close>Tutup</button>`);
+  const d=modal('Token berhasil dibuat',`${listWarning?`<div class="notice" style="border-color:#e5a000;background:#fff8e5"><b>Perlu pemeriksaan:</b> ${esc(listWarning)}</div>`:'<div class="notice">Token berhasil diterbitkan dan dapat dibaca kembali oleh panel admin.</div>'}<div class="row" style="align-items:center;gap:10px"><span class="chip y" style="font-weight:900">CGNR</span><div class="field grow"><label>Kode akses</label><input id="createdTkaToken" readonly value="${esc(token)}" style="letter-spacing:3px;font-weight:900"></div></div><p class="muted small">Kode akses terdiri dari empat karakter; label CGNR bukan bagian dari kode.</p>`,`<button class="btn y" id="copyTkaToken">Salin token</button><button class="btn" data-close>Tutup</button>`);
   d.querySelector('#copyTkaToken').onclick=async()=>{try{await navigator.clipboard.writeText(token);toast('Token disalin')}catch(e){const i=d.querySelector('#createdTkaToken');i.select();try{document.execCommand('copy');toast('Token disalin')}catch(_){toast('Gagal menyalin token')}}};
-  tkaTokensPage();
+  await tkaTokensPage();
  };
 }
 
