@@ -3564,9 +3564,14 @@ async function viewTkaToken(tryoutId){
 function viewTkaParticipantForm(){
   const t=TKA_PENDING_TRYOUT;if(!t||!TKA_PENDING_TOKEN)return viewTkaToken();
   mount(shell('tryout',`<div class="pageHead"><span class="chip y">TOKEN VALID</span><h1>${esc(t.title)}</h1><p>Token berhasil diverifikasi. Isi data peserta untuk memulai tryout.</p></div><section class="card" style="max-width:620px;margin:0 auto"><form id="tkaParticipantForm" class="grid" style="gap:14px"><label class="field"><span>Nama lengkap</span><input class="input" name="name" minlength="2" maxlength="120" autocomplete="name" required placeholder="Nama peserta"></label><label class="field"><span>Asal sekolah</span><input class="input" name="school" minlength="2" maxlength="160" required placeholder="Nama sekolah"></label><button class="btn btn-yellow" type="submit" id="tkaStartBtn">Mulai tryout</button><div id="tkaEntryMessage" class="muted small" role="status"></div></form></section>`));
-  const form=document.querySelector('#tkaParticipantForm');form.onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,btn=document.querySelector('#tkaStartBtn');if(btn.disabled)return;const name=f.elements.name.value.trim(),school=f.elements.school.value.trim();if(name.length<2||name.length>120||school.length<2||school.length>160){tkaMessage('Nama harus 2–120 karakter dan sekolah 2–160 karakter.',true);return;}btn.disabled=true;btn.textContent='Menyiapkan tryout…';
-    try{const questions=await loadTkaQuestions(String(t.id));if(!questions.length)throw new Error('Tryout belum memiliki soal aktif.');const {data,error}=await SB.rpc('start_tka_token_attempt',{p_token:TKA_PENDING_TOKEN,p_name:name,p_school:school});if(error)throw error;if(!data?.attempt_id)throw new Error('Sesi tryout gagal dibuat.');TKA_ACTIVE_SESSION={...data,title:t.title,minutes:Number(data.minutes||t.minutes)||60,questions,participantName:name,school,answers:{},startedAt:data.started_at?new Date(data.started_at).getTime():Date.now()};TKA_PENDING_TOKEN=null;TKA_PENDING_TRYOUT=null;viewTkaRun();}
-    catch(err){tkaMessage(String(err.message||'').includes('Token')||String(err.message||'').includes('Tryout')?err.message:'Tryout tidak dapat dimulai. Periksa koneksi lalu coba lagi.',true);btn.disabled=false;btn.textContent='Mulai tryout';}
+  const form=document.querySelector('#tkaParticipantForm');form.onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,btn=document.querySelector('#tkaStartBtn');if(btn.disabled)return;const name=f.elements.name.value.trim(),school=f.elements.school.value.trim();if(name.length<2||name.length>120||school.length<2||school.length>160){tkaMessage('Nama harus 2–120 karakter dan sekolah 2–160 karakter.',true);return;}
+    // Fullscreen API wajib dipanggil langsung dari interaksi pengguna.
+    let fullscreenPromise=null;
+    try{if(!document.fullscreenElement){if(!document.documentElement.requestFullscreen)throw new Error('Browser tidak mendukung mode fullscreen. Gunakan browser terbaru pada komputer atau perangkat yang mendukung fullscreen.');fullscreenPromise=document.documentElement.requestFullscreen();}else fullscreenPromise=Promise.resolve();}
+    catch(fsErr){tkaMessage('Mode fullscreen wajib diaktifkan sebelum tryout dimulai. '+(fsErr.message||''),true);return;}
+    btn.disabled=true;btn.textContent='Mengaktifkan fullscreen…';
+    try{await fullscreenPromise;if(!document.fullscreenElement)throw new Error('Fullscreen tidak berhasil diaktifkan. Izinkan mode fullscreen, lalu tekan Mulai tryout kembali.');btn.textContent='Menyiapkan tryout…';const questions=await loadTkaQuestions(String(t.id));if(!questions.length)throw new Error('Tryout belum memiliki soal aktif.');const {data,error}=await SB.rpc('start_tka_token_attempt',{p_token:TKA_PENDING_TOKEN,p_name:name,p_school:school});if(error)throw error;if(!data?.attempt_id)throw new Error('Sesi tryout gagal dibuat.');TKA_ACTIVE_SESSION={...data,title:t.title,minutes:Number(data.minutes||t.minutes)||60,questions,participantName:name,school,answers:{},startedAt:data.started_at?new Date(data.started_at).getTime():Date.now()};TKA_PENDING_TOKEN=null;TKA_PENDING_TRYOUT=null;viewTkaRun();}
+    catch(err){if(document.fullscreenElement&&document.exitFullscreen){try{await document.exitFullscreen()}catch(_){}}tkaMessage(String(err.message||'').includes('Token')||String(err.message||'').includes('Tryout')||String(err.message||'').includes('fullscreen')?err.message:'Tryout tidak dapat dimulai. Periksa koneksi lalu coba lagi.',true);btn.disabled=false;btn.textContent='Mulai tryout';}
   };
 }
 function tkaMessage(message,error=false){const el=document.querySelector('#tkaEntryMessage');if(el){el.textContent=message;el.style.color=error?'#b42318':'inherit'}}
@@ -3644,6 +3649,39 @@ function viewTkaRun(){
     numberGrid.innerHTML=questions.map((q,i)=>`<button type="button" class="tka-number ${s.answers[q.id]!==undefined&&s.answers[q.id]!==null&&s.answers[q.id]!==''?'answered':''} ${s.marked.includes(q.id)?'marked':''} ${i===s.currentIndex?'current':''}" data-index="${i}" aria-label="Buka soal ${i+1}${s.marked.includes(q.id)?', ditandai ragu-ragu':''}${s.answers[q.id]!==undefined&&s.answers[q.id]!==null&&s.answers[q.id]!==''?', sudah dijawab':', belum dijawab'}" title="${s.marked.includes(q.id)?'Ragu-ragu · ':''}${s.answers[q.id]!==undefined&&s.answers[q.id]!==null&&s.answers[q.id]!==''?'Sudah dijawab':'Belum dijawab'}">${i+1}</button>`).join('');
     numberGrid.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{s.currentIndex=Number(btn.dataset.index);renderQuestion();syncNavigation();if(window.matchMedia('(max-width:900px)').matches)document.querySelector('#tkaExamPanel').classList.remove('mobile-open');});
   };
+  let tkaViolationHandling=false;
+  const removeExamGuards=()=>{
+    document.removeEventListener('visibilitychange',onTkaVisibilityChange);
+    document.removeEventListener('fullscreenchange',onTkaFullscreenChange);
+    window.removeEventListener('pagehide',onTkaPageHide);
+  };
+  const finishForViolation=async(reason)=>{
+    if(tkaViolationHandling||s.submitting||s.finished)return;
+    tkaViolationHandling=true;s.submitting=true;s.violated=true;
+    if(TKA_TIMER_INTERVAL)clearInterval(TKA_TIMER_INTERVAL);
+    removeExamGuards();
+    const blocker=document.createElement('div');blocker.className='tka-exam-overlay';blocker.innerHTML=`<section class="tka-confirm-card"><h3>Tryout dihentikan</h3><p>${reason==='tab'?'Halaman tryout ditinggalkan atau berpindah tab.':'Mode fullscreen ditutup sebelum tryout selesai.'} Jawaban yang sudah tercatat sedang dikirim. Sesi ini tidak dapat dilanjutkan.</p><p class="muted small" id="tkaViolationStatus">Mengunci pengerjaan…</p></section>`;document.body.appendChild(blocker);
+    try{
+      const {data,error}=await SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:s.answers});
+      if(error)throw error;
+      s.finished=true;TKA_ACTIVE_SESSION=null;
+      blocker.remove();
+      viewTkaResult(data,s.title,questions.length,{violation:true,reason});
+    }catch(err){
+      const status=blocker.querySelector('#tkaViolationStatus');
+      if(status)status.textContent='Penguncian server belum terkonfirmasi: '+(err.message||'koneksi bermasalah')+'. Jangan tutup halaman; hubungi pengawas untuk menyelesaikan sesi.';
+      // Keep the exam blocked; never restore answer controls after a violation.
+      s.submitting=true;
+    }
+  };
+  function onTkaVisibilityChange(){if(document.visibilityState==='hidden')finishForViolation('tab');}
+  function onTkaFullscreenChange(){if(!document.fullscreenElement)finishForViolation('fullscreen');}
+  function onTkaPageHide(){finishForViolation('tab');}
+  document.addEventListener('visibilitychange',onTkaVisibilityChange);
+  document.addEventListener('fullscreenchange',onTkaFullscreenChange);
+  window.addEventListener('pagehide',onTkaPageHide);
+  if(!document.fullscreenElement){finishForViolation('fullscreen');}
+
   const submitTka=async()=>{
     if(s.submitting||s.confirming)return;
     s.confirming=true;
@@ -3661,7 +3699,7 @@ function viewTkaRun(){
       try{
         const {data,error}=await SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:s.answers});
         if(error)throw error;
-        TKA_ACTIVE_SESSION=null;viewTkaResult(data,s.title,questions.length);
+        removeExamGuards();s.finished=true;TKA_ACTIVE_SESSION=null;if(document.fullscreenElement&&document.exitFullscreen){try{await document.exitFullscreen()}catch(_){}}viewTkaResult(data,s.title,questions.length);
       }catch(err){
         s.submitting=false;
         const m=document.querySelector('#tkaRunMessage');if(m)m.textContent=err.message||'Gagal mengumpulkan jawaban. Coba lagi.';
@@ -3687,15 +3725,15 @@ function viewTkaRun(){
       if(TKA_TIMER_INTERVAL)clearInterval(TKA_TIMER_INTERVAL);
       s.submitting=true;
       const m=document.querySelector('#tkaRunMessage');if(m)m.textContent='Waktu habis. Jawaban sedang dikumpulkan otomatis…';
-      SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:s.answers}).then(({data,error})=>{
+      SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:s.answers}).then(async ({data,error})=>{
         if(error){s.submitting=false;if(m)m.textContent=(error.message||'Gagal mengumpulkan jawaban otomatis.')+' Kamu dapat mencoba mengumpulkan kembali.';const retry=document.querySelector('#tkaSubmitBtn');if(retry){retry.disabled=false;retry.textContent='Coba kumpulkan lagi';}return;}
-        TKA_ACTIVE_SESSION=null;viewTkaResult(data,s.title,questions.length);
+        removeExamGuards();s.finished=true;TKA_ACTIVE_SESSION=null;if(document.fullscreenElement&&document.exitFullscreen){try{await document.exitFullscreen()}catch(_){}}viewTkaResult(data,s.title,questions.length);
       });
     }
   };
   updateTkaTimer();TKA_TIMER_INTERVAL=setInterval(updateTkaTimer,1000);
 }
-function viewTkaResult(result,title,count){const expired=result?.status==='expired';mount(shell('tryout',`<section class="card" style="max-width:650px;margin:32px auto;text-align:center"><span class="chip y">${expired?'WAKTU HABIS':'TRYOUT SELESAI'}</span><h1 class="mt12">${esc(title||'Tryout TKA')}</h1><div class="muted">${expired?'Waktu pengerjaan habis sebelum jawaban berhasil dikumpulkan.':'Hasil pengerjaan berhasil disimpan.'}</div><div style="font-size:58px;font-weight:900;margin:22px 0">${expired?'—':Number(result?.score||0)}</div><div class="grid g2"><div class="card"><b>${expired?'—':Number(result?.correct_count||0)+' / '+Number(result?.question_count||count)}</b><div class="muted">Jawaban benar</div></div><div class="card"><b>${expired?'—':Number(result?.question_count||count)-Number(result?.correct_count||0)}</b><div class="muted">Belum benar</div></div></div><p class="muted small mt16">Simpan hasil ini untuk dokumentasi. Untuk detail hasil atau pembahasan, hubungi penyelenggara tryout.</p><a class="btn btn-yellow" href="#/tryout">Kembali ke daftar tryout</a></section>`));}
+function viewTkaResult(result,title,count,meta={}){const expired=result?.status==='expired';const violation=!!meta.violation;mount(shell('tryout',`<section class="card" style="max-width:650px;margin:32px auto;text-align:center"><span class="chip y">${violation?'SESI DIHENTIKAN':expired?'WAKTU HABIS':'TRYOUT SELESAI'}</span><h1 class="mt12">${esc(title||'Tryout TKA')}</h1><div class="muted">${violation?'Pengerjaan dihentikan karena terdeteksi keluar dari mode ujian. Sesi ini telah dikumpulkan dan tidak dapat dilanjutkan.':expired?'Waktu pengerjaan habis sebelum jawaban berhasil dikumpulkan.':'Hasil pengerjaan berhasil disimpan.'}</div><div style="font-size:58px;font-weight:900;margin:22px 0">${expired?'—':Number(result?.score||0)}</div><div class="grid g2"><div class="card"><b>${expired?'—':Number(result?.correct_count||0)+' / '+Number(result?.question_count||count)}</b><div class="muted">Jawaban benar</div></div><div class="card"><b>${expired?'—':Number(result?.question_count||count)-Number(result?.correct_count||0)}</b><div class="muted">Belum benar</div></div></div><p class="muted small mt16">${violation?'Hubungi pengawas atau penyelenggara tryout jika penghentian terjadi karena kesalahan teknis.':'Simpan hasil ini untuk dokumentasi. Untuk detail hasil atau pembahasan, hubungi penyelenggara tryout.'}</p><a class="btn btn-yellow" href="#/tryout">Kembali ke daftar tryout</a></section>`));}
 
 /* ===== ROUTER ===== */
 function route(){
