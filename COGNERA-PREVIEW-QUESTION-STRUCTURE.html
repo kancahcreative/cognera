@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cognera — Preview Struktur Soal</title>
+<style>
+:root{--yellow:#f4c62f;--ink:#17191e;--muted:#68717f;--line:#e6e8eb;--paper:#f7f7f4}
+*{box-sizing:border-box}body{margin:0;background:#f4f5f6;color:var(--ink);font:15px/1.65 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+header{height:68px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(24px,calc((100vw - 1120px)/2));font-weight:800}
+.brand{display:flex;align-items:center;gap:12px}.brandmark{width:34px;height:34px;border-radius:9px;background:var(--yellow);display:grid;place-items:center;font-weight:950}.tag{font-size:11px;letter-spacing:.08em;color:#6b7280}
+main{max-width:1120px;margin:34px auto;padding:0 24px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:22px;align-items:start}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px}.meta{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:22px}.chip{background:#fff5c8;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:800}.muted{color:var(--muted);font-size:13px}
+.section-label{font-size:11px;letter-spacing:.1em;font-weight:900;margin-bottom:10px}.passage{background:var(--paper);border-left:4px solid var(--yellow);border-radius:0 10px 10px 0;padding:18px 20px;margin-bottom:22px;white-space:pre-wrap;line-height:1.8}.question{font-size:17px;font-weight:650;line-height:1.7;margin-bottom:20px}.option{display:flex;gap:12px;align-items:flex-start;padding:13px 15px;border:1px solid var(--line);border-radius:10px;margin:9px 0}.letter{flex:0 0 28px;width:28px;height:28px;border-radius:7px;background:#f2f3f5;display:grid;place-items:center;font-weight:850}.option:first-of-type{border-color:#e4c34a;background:#fffdf4}.side h3{font-size:14px;margin:0 0 12px}.numbers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.numbers span{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;font-size:12px}.numbers .active{background:var(--yellow);border-color:var(--yellow);font-weight:900}.legend{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}.note{margin:18px 0 0;font-size:12px;color:#6b7280}
+@media(max-width:800px){main{margin:18px auto;padding:0 14px}.layout{grid-template-columns:1fr}.side{order:-1}.numbers{grid-template-columns:repeat(10,1fr)}.card{padding:18px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="brandmark">C</div><div>COGNERA <div class="tag">TRYOUT PLATFORM</div></div></div><div class="muted">Preview struktur soal</div></header>
+<main><div class="layout"><section class="card">
+<div class="meta"><span class="chip">LITERASI · BAHASA INDONESIA</span><span class="muted">Soal 1 dari 30</span></div>
+<div class="passage"><div class="section-label">BACAAN / STIMULUS</div>Jumat Bersepeda di SD Cahaya Nusantara.
+
+SD Cahaya Nusantara punya program baru bernama Jumat Bersepeda. Program ini dimulai bulan Agustus. Setiap Jumat, siswa datang naik sepeda. Sebelum berangkat, siswa memeriksa sepedanya. Mereka mengecek rem dan ban. Setelah itu, mereka memakai helm.
+
+Sekolah menyediakan tempat parkir khusus di samping lapangan. Pak Darto, penjaga sekolah, mengatur sepeda dengan rapi.</div>
+<div class="section-label">PERTANYAAN</div><div class="question">Berdasarkan teks tersebut, orang yang mengatur sepeda di tempat parkir adalah ....</div>
+<div class="section-label">PILIHAN JAWABAN</div>
+<div class="option"><span class="letter">A</span><span>Pak Darto</span></div><div class="option"><span class="letter">B</span><span>Pak Yusuf</span></div><div class="option"><span class="letter">C</span><span>Pak Budi</span></div><div class="option"><span class="letter">D</span><span>Pak Joko</span></div>
+</section><aside class="card side"><h3>Navigasi soal</h3><div class="numbers"><span class="active">1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></div><div class="legend">● Sudah dijawab<br>○ Belum dijawab<br>★ Ragu-ragu</div></aside></div><p class="note">Preview statis komponen pemisahan bacaan dan pertanyaan. Ini bukan tangkapan layar sesi tryout yang terhubung ke Supabase.</p></main>
+</body></html>

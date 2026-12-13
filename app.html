@@ -1499,11 +1499,15 @@ async function loadRemoteTryouts(){
     }
     qs.forEach(x=>{
       const opts=Array.isArray(x.options)?x.options:(x.options&&typeof x.options==='object'?Object.values(x.options):[]);
-      const ans=Number.isFinite(Number(x.answer))?Number(x.answer):Math.max(0,['A','B','C','D','E'].indexOf(String(x.correct_answer||'').toUpperCase()));
+      const rawAnswer=x.answer;
+      const numericAnswer=(rawAnswer!==null&&rawAnswer!==undefined&&String(rawAnswer).trim()!==''&&Number.isInteger(Number(rawAnswer))&&Number(rawAnswer)>=0)?Number(rawAnswer):-1;
+      const answerText=String(x.correct_answer||rawAnswer||'').trim().toUpperCase();
+      const answerLetter=/^[A-E]$/.test(answerText)?['A','B','C','D','E'].indexOf(answerText):-1;
+      const ans=numericAnswer>=0?numericAnswer:answerLetter;
       const meta=x.options&&typeof x.options==='object'&&!Array.isArray(x.options)?x.options:{};
       const choices=Array.isArray(x.options)?x.options:(Array.isArray(meta.choices)?meta.choices:[]);
       const type=String(meta.type||'single_choice');
-      const q={id:x.id,s:String(x.subtest||'').toLowerCase(),q:x.body||x.text||'',o:choices,a:ans,p:x.passage||'',e:x.explanation||'',pts:x.points&&Array.isArray(x.points.pts)?x.points.pts:null,tryout_id:x.tryout_id,kind:'tryout',type,correct_answer:x.correct_answer||'',remote:true,image_url:x.image_url||''};
+      const q={id:x.id,s:String(x.subtest||'').toLowerCase(),q:x.body||x.text||'',o:choices,a:ans,p:x.passage||'',e:x.explanation||'',pts:x.points&&Array.isArray(x.points.pts)?x.points.pts:null,tryout_id:x.tryout_id,kind:'tryout',type,correct_answer:x.correct_answer||answerText,remote:true,image_url:x.image_url||'',image_urls:x.image_urls||[]};
       const old=QBY[x.id];
       if(!old){ BANK.push(q); QBY[x.id]=q; }
     });
@@ -1530,8 +1534,10 @@ async function loadRemoteDrillQuestions(){
     (data||[]).forEach(x=>{
       const meta=x.options&&typeof x.options==='object'&&!Array.isArray(x.options)?x.options:{};
       const opts=Array.isArray(x.options)?x.options:(Array.isArray(meta.choices)?meta.choices:[]);
-      const ans=Number.isFinite(Number(x.answer))&&Number(x.answer)>=0?Number(x.answer):Math.max(0,['A','B','C','D','E'].indexOf(String(x.correct_answer||'').toUpperCase()));
-      const q={id:x.id,s:String(x.subtest||'').toLowerCase(),q:x.body||x.text||'',o:opts,a:ans,p:x.passage||'',e:x.explanation||'',pts:x.points&&Array.isArray(x.points.pts)?x.points.pts:null,image_url:x.image_url||'',kind:'drill',type:String(meta.type||'single_choice'),correct_answer:x.correct_answer||'',remote:true};
+      const rawAnswer=x.answer,numericAnswer=rawAnswer!==null&&rawAnswer!==undefined&&String(rawAnswer).trim()!==''&&Number.isInteger(Number(rawAnswer))&&Number(rawAnswer)>=0?Number(rawAnswer):-1;
+      const key=String(x.correct_answer||rawAnswer||'').trim().toUpperCase(),letter=/^[A-E]$/.test(key)?['A','B','C','D','E'].indexOf(key):-1;
+      const ans=numericAnswer>=0?numericAnswer:letter;
+      const q={id:x.id,s:String(x.subtest||'').toLowerCase(),q:x.body||x.text||'',o:opts,a:ans,p:x.passage||'',e:x.explanation||'',pts:x.points&&Array.isArray(x.points.pts)?x.points.pts:null,image_url:x.image_url||'',image_urls:x.image_urls||[],kind:'drill',type:String(meta.type||'single_choice'),correct_answer:x.correct_answer||key,remote:true};
       if(!QBY[x.id]){BANK.push(q);QBY[x.id]=q;}
     });
     REMOTE_DRILL_LOADED=true;
@@ -2214,17 +2220,27 @@ function viewLocked(t){
 }
 /* ===== QUESTION TYPES ===== */
 function qType(q){ return String(q?.type||'single_choice'); }
-function normalizeAnswer(v){ return String(v??'').trim().toLowerCase().replace(/\\s+/g,' '); }
+function normalizeAnswer(v){ return String(v??'').trim().toLowerCase().replace(/\s+/g,' '); }
+function answerIndex(v){
+  if(v===null||v===undefined||String(v).trim()==='')return -1;
+  if(typeof v==='number'||/^\d+$/.test(String(v).trim())){const n=Number(v);return Number.isInteger(n)&&n>=0&&n<=4?n:-1;}
+  const m=String(v).trim().toUpperCase().match(/^([A-E])(?:[.)])?$/);return m?m[1].charCodeAt(0)-65:-1;
+}
 function qCorrect(q,pick){
-  const type=qType(q);
+  if(pick===null||pick===undefined||pick===''||(Array.isArray(pick)&&pick.length===0))return false;
+  const type=qType(q), raw=String(q?.correct_answer??'').trim().toUpperCase();
   if(type==='multiple_choice'){
-    const wanted=String(q.correct_answer||'').toUpperCase().split(/[,;\\s]+/).filter(Boolean).sort();
-    const got=Array.isArray(pick)?pick.map(x=>LETTERS[Number(x)]||String(x).toUpperCase()).sort():[];
-    return wanted.length===got.length && wanted.every((x,i)=>x===got[i]);
+    const wanted=raw.split(/[,;\s]+/).filter(Boolean).map(answerIndex);
+    const got=(Array.isArray(pick)?pick:[pick]).map(answerIndex);
+    if(!wanted.length||wanted.some(x=>x<0)||got.some(x=>x<0))return false;
+    const a=[...new Set(wanted)].sort((x,y)=>x-y),b=[...new Set(got)].sort((x,y)=>x-y);
+    return a.length===b.length&&a.every((x,i)=>x===b[i]);
   }
-  if(type==='short_text') return normalizeAnswer(pick)===normalizeAnswer(q.correct_answer);
-  if(type==='essay') return false;
-  return Number(pick)===Number(q.a);
+  if(type==='short_text')return !!normalizeAnswer(q?.correct_answer)&&normalizeAnswer(pick)===normalizeAnswer(q.correct_answer);
+  if(type==='essay')return false;
+  const expected=answerIndex(q?.a)>=0?answerIndex(q.a):answerIndex(raw);
+  const actual=answerIndex(pick);
+  return expected>=0&&actual>=0&&actual===expected;
 }
 function questionInput(q,pick,disabled=false){
   const type=qType(q);
@@ -2344,8 +2360,8 @@ function renderRun(){
       <button class="btn btn-ink btn-sm" data-act="run-finish">Selesai</button></div></div>
     <div class="wrap runGrid">
       <section class="card" aria-live="polite"><div class="row between wrapflex mb16"><span class="chip y">${SUB[q.s].n} · ${idxIn}/${sameSub.length}</span><span class="muted small">Soal ${A.cur+1} dari ${total}</span></div>
+        ${q.p?`<div class="passage"><div class="small" style="font-weight:800;letter-spacing:.06em;margin-bottom:8px">BACAAN / STIMULUS</div>${esc(q.p)}</div>`:''}
         ${(Array.isArray(q.image_urls)&&q.image_urls.length?q.image_urls:(q.image_url?[q.image_url]:[])).map((url,j)=>`<img src="${esc(url)}" alt="Ilustrasi soal ${j+1}" loading="lazy" decoding="async" style="display:block;max-width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:12px 0">`).join('')}
-        ${q.p?`<div class="passage">${esc(q.p)}</div>`:''}
         <div class="qtext">${esc(q.q)}</div>
         ${questionInput(q,pick,false)}
         <div class="row mt16"><button class="btn btn-ghost btn-sm" data-act="run-flag">${ic('flag')}${A.flags[q.id]?'Hapus tanda ragu':'Tandai ragu-ragu'}</button>${pick!=null?`<button class="btn btn-ghost btn-sm" data-act="run-clear">Hapus jawaban</button>`:''}</div>
@@ -2371,9 +2387,10 @@ function submitAttempt(auto){
   const t=TRYOUTS.find(x=>x.id===A.tid), per={};
   A.qids.forEach(id=>{
     const q=QBY[id], pick=A.answers[id], r=per[q.s]||(per[q.s]={pts:0,max:0,n:0,correct:0,wrong:0,empty:0});
-    r.n++; r.max+=q.pts?5:1;
-    if(pick==null){ r.empty++; }
-    else{ const ok=qCorrect(q,pick); const earned=q.pts&&Number.isInteger(pick)?(q.pts[pick]||0):(ok?1:0); r.pts+=earned; if(qType(q)!=='essay' && ok) r.correct++; else if(qType(q)!=='essay') r.wrong++; if(qType(q)==='essay') r.empty++; addStat(q.s,ok); bumpActivity(ok,false); }
+    r.n++; r.max+=q.pts&&qType(q)!=='multiple_choice'?5:1;
+    const unanswered=pick==null||pick===''||(Array.isArray(pick)&&pick.length===0);
+    if(unanswered){ r.empty++; }
+    else{ const ok=qCorrect(q,pick); const selectedIndex=answerIndex(Array.isArray(pick)?pick[0]:pick); const earned=q.pts&&qType(q)!=='multiple_choice'&&selectedIndex>=0?(Number(q.pts[selectedIndex])||0):(ok?1:0); r.pts+=earned; if(qType(q)!=='essay' && ok) r.correct++; else if(qType(q)!=='essay') r.wrong++; if(qType(q)==='essay') r.empty++; addStat(q.s,ok); bumpActivity(ok,false); }
   });
   Object.values(per).forEach(r=>r.score=Math.round(200+800*r.pts/r.max));
   const scores=Object.values(per).map(r=>r.score), total=Math.round(scores.reduce((a,b)=>a+b,0)/scores.length);
@@ -2391,7 +2408,7 @@ function viewHasil(id){
   const low=rows[0], tot=a.qids.length;
   const corr=rows.reduce((s,[,r])=>s+r.correct,0), wr=rows.reduce((s,[,r])=>s+r.wrong,0), em=rows.reduce((s,[,r])=>s+r.empty,0);
   const items=a.qids.map((qid,i)=>{
-    const q=QBY[qid], pick=a.answers[qid], st=pick==null||pick===''?'empty':(qType(q)==='essay'?'manual':(qCorrect(q,pick)?'right':'wrong'));
+    const q=QBY[qid], pick=a.answers[qid], st=pick==null||pick===''||(Array.isArray(pick)&&!pick.length)?'empty':(qType(q)==='essay'?'manual':(qCorrect(q,pick)?'right':'wrong'));
     return {q,i,pick,st};
   }).filter(x=>RF==='all'||x.st===RF);
   mount(shell('tryout',`
@@ -3686,9 +3703,9 @@ function viewTkaRun(){
     const selected=s.answers[q.id];
     host.innerHTML=`<section class="tka-question-card">
       <div class="tka-question-top"><span class="tka-question-index">PERTANYAAN ${String(i+1).padStart(2,'0')} / ${questions.length}</span><button type="button" class="tka-mark-btn ${s.marked.includes(q.id)?'active':''}" id="tkaMarkBtn">${s.marked.includes(q.id)?'★ Ditandai ragu-ragu':'☆ Tandai ragu-ragu'}</button></div>
-      ${q.passage?`<div class="tka-passage">${esc(q.passage)}</div>`:''}
-      <div class="tka-question-body">${esc(q.body||q.text||'')}</div>
+      ${q.passage?`<div class="tka-passage"><div style="font-size:11px;font-weight:800;letter-spacing:.08em;margin-bottom:8px">BACAAN / STIMULUS</div>${esc(q.passage)}</div>`:''}
       ${(Array.isArray(q.image_urls)&&q.image_urls.length?q.image_urls:(q.image_url?[q.image_url]:[])).map((url,j)=>`<img class="tka-question-image" src="${esc(url)}" alt="Ilustrasi soal ${j+1}" loading="eager" decoding="async">`).join('')}
+      <div class="tka-question-body">${esc(q.body||q.text||'')}</div>
       ${q.type==='multiple_choice'?'<p class="muted small">Pilih semua jawaban yang benar. Kamu dapat memilih lebih dari satu.</p>':''}
       <div class="tka-options">${choices.map((c,j)=>{const multi=q.type==='multiple_choice',picked=multi?(Array.isArray(selected)&&selected.includes(j)):String(selected)===String(j);return `<label class="tka-option ${picked?'selected':''}"><input type="${multi?'checkbox':'radio'}" name="tkaChoice" value="${j}" ${picked?'checked':''}><span class="tka-option-letter">${String.fromCharCode(65+j)}</span><span class="tka-option-text">${esc(c)}</span></label>`}).join('')||'<p class="muted">Pilihan jawaban belum tersedia. Hubungi pengawas.</p>'}</div>
     </section>
