@@ -3622,11 +3622,13 @@ function normalizeTkaAnswersForRpc(answers){
     if(value===null||value===undefined||value===''||(Array.isArray(value)&&!value.length))return;
     if(Array.isArray(value)){
       const labels=value.map(tkaAnswerLabel);
-      if(labels.every(Boolean))normalized[questionId]=[...new Set(labels)].sort();
-      else normalized[questionId]=null;
+      if(!labels.length||!labels.every(Boolean))throw new Error(`Format jawaban PGK untuk soal ${questionId} tidak valid.`);
+      normalized[questionId]=[...new Set(labels)].sort();
       return;
     }
-    normalized[questionId]=tkaAnswerLabel(value);
+    const label=tkaAnswerLabel(value);
+    if(!label)throw new Error(`Format jawaban untuk soal ${questionId} tidak valid.`);
+    normalized[questionId]=label;
   });
   return normalized;
 }
@@ -3634,9 +3636,51 @@ function normalizeTkaAnswersForRpc(answers){
 /* ===== TRYOUT TKA TANPA LOGIN MELALUI TOKEN ===== */
 let TKA_ACTIVE_SESSION=null;let TKA_TIMER_INTERVAL=null;let TKA_PENDING_TOKEN=null;let TKA_PENDING_TRYOUT=null;
 async function loadTkaQuestions(tryoutId){
-  const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,answer,correct_answer,image_url,image_urls').eq('tryout_id',tryoutId).eq('active',true).eq('kind','tryout').order('id',{ascending:true});
+  // Never send answer keys to the participant browser. Scoring is server-side.
+  const {data,error}=await SB.from('questions').select('id,subtest,body,text,passage,options,image_url,image_urls').eq('tryout_id',tryoutId).eq('active',true).eq('kind','tryout').order('id',{ascending:true});
   if(error) throw error;
   return (Array.isArray(data)?data:[]).map(q=>{const meta=q.options&&typeof q.options==='object'&&!Array.isArray(q.options)?q.options:{};return {...q,type:String(meta.type||'single_choice'),options:Array.isArray(q.options)?q.options:(Array.isArray(meta.choices)?meta.choices:Object.values(meta).filter(v=>typeof v==='string'))};});
+}
+const TKA_ACTIVE_STORAGE_KEY='cognera_tka_active_attempt_v2';
+function tkaLabelToUiIndex(value){
+  const label=String(value??'').trim().toUpperCase();
+  return /^[A-Z]$/.test(label)?label.charCodeAt(0)-65:null;
+}
+async function tryResumeTkaAttempt(tryout){
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem(TKA_ACTIVE_STORAGE_KEY)||'null')}catch(_){saved=null}
+  if(!saved||String(saved.tryoutId)!==String(tryout.id)||!saved.attemptId)return false;
+  try{
+    const {data,error}=await SB.rpc('get_tka_token_attempt_state',{p_attempt_id:saved.attemptId});
+    if(error)throw error;
+    if(!data?.resumable||data.status!=='in_progress'){
+      localStorage.removeItem(TKA_ACTIVE_STORAGE_KEY);
+      return false;
+    }
+    const questions=await loadTkaQuestions(String(tryout.id));
+    if(!questions.length)throw new Error('Soal untuk sesi yang akan dilanjutkan tidak tersedia.');
+    const answers={};
+    Object.entries(data.answers||{}).forEach(([qid,value])=>{
+      if(Array.isArray(value)){
+        const indexes=value.map(tkaLabelToUiIndex).filter(n=>Number.isInteger(n)&&n>=0);
+        if(indexes.length)answers[qid]=indexes;
+      }else{
+        const index=tkaLabelToUiIndex(value);
+        if(Number.isInteger(index)&&index>=0)answers[qid]=String(index);
+        else if(typeof value==='string'&&value.trim())answers[qid]=value;
+      }
+    });
+    const localAnswers=saved.answers&&typeof saved.answers==='object'?saved.answers:{};
+    Object.assign(answers,localAnswers);
+    TKA_ACTIVE_SESSION={...data,attempt_id:data.attempt_id,tryout_id:data.tryout_id,title:data.title||tryout.title,minutes:isTkaSdn01Gondang(tryout)?75:(Number(data.minutes||tryout.minutes)||60),questions,participantName:data.participant_name,school:data.school,answers,startedAt:data.started_at?new Date(data.started_at).getTime():Date.now(),recoveredLocalDraft:Object.keys(localAnswers).length>0};
+    viewTkaRun();
+    return true;
+  }catch(err){
+    console.warn('[TKA resume]',err);
+    const savedStatus=document.querySelector('#tkaTokenMessage');
+    if(savedStatus)savedStatus.textContent='Sesi sebelumnya belum dapat dipulihkan: '+(err.message||'koneksi bermasalah');
+    return false;
+  }
 }
 async function viewTkaToken(tryoutId){
   if(!SB)return mount(shell('tryout',`<section class="card" style="max-width:620px;margin:32px auto;text-align:center"><h2>Layanan belum tersedia</h2><p class="muted">Koneksi ke layanan tryout belum tersedia. Coba lagi nanti.</p></section>`));
@@ -3652,6 +3696,7 @@ async function viewTkaToken(tryoutId){
     if(first)return viewTkaToken(first.id);
     return mount(shell('tryout',`<section class="card" style="max-width:620px;margin:32px auto;text-align:center"><span class="chip y">TKA</span><h2 class="mt12">Belum ada tryout TKA</h2><p class="muted">Tryout TKA akan muncul di sini setelah admin menambahkannya.</p><a class="btn btn-ghost mt16" href="#/tryout">Kembali ke tryout</a></section>`));
   }
+  if(await tryResumeTkaAttempt(t))return;
   TKA_PENDING_TRYOUT=t;
   mount(shell('tryout',`<div class="pageHead"><span class="chip y">COGNERA · TKA</span><h1>${esc(t.title)}</h1><p>Masukkan token untuk membuka tryout. Setelah token valid, barulah data peserta diminta.</p></div><section class="card" style="max-width:620px;margin:0 auto"><div class="muted small mb12">${tryoutQids(t).length||'—'} soal · ${tryoutMinutes(t)} menit · Akses khusus token</div><form id="tkaTokenForm" class="grid" style="gap:14px"><label class="field"><span>Kode akses</span><div class="row" style="gap:10px;align-items:center"><span class="chip y" style="font-weight:900;letter-spacing:1px;padding:12px 14px">CGNR</span><input class="input" name="token" minlength="4" maxlength="4" pattern="[A-HJ-NP-Z2-9]{4}" autocapitalize="characters" autocomplete="off" required placeholder="AB7K" style="text-transform:uppercase;letter-spacing:.18em;font-weight:800"></div><small class="muted">Masukkan 4 karakter kode akses. CGNR adalah label, bukan bagian kode.</small></label><button class="btn btn-yellow" type="submit" id="tkaTokenBtn">Verifikasi token</button><div id="tkaTokenMessage" class="muted small" role="status"></div></form></section>`));
   const form=document.querySelector('#tkaTokenForm');
@@ -3681,7 +3726,7 @@ function viewTkaParticipantForm(){
     try{if(!document.fullscreenElement){if(!document.documentElement.requestFullscreen)throw new Error('Browser tidak mendukung mode fullscreen. Gunakan browser terbaru pada komputer atau perangkat yang mendukung fullscreen.');fullscreenPromise=document.documentElement.requestFullscreen();}else fullscreenPromise=Promise.resolve();}
     catch(fsErr){tkaMessage('Mode fullscreen wajib diaktifkan sebelum tryout dimulai. '+(fsErr.message||''),true);return;}
     btn.disabled=true;btn.textContent='Mengaktifkan fullscreen…';
-    try{await fullscreenPromise;if(!document.fullscreenElement)throw new Error('Fullscreen tidak berhasil diaktifkan. Izinkan mode fullscreen, lalu tekan Mulai tryout kembali.');btn.textContent='Menyiapkan tryout…';const questions=await loadTkaQuestions(String(t.id));if(!questions.length)throw new Error('Tryout belum memiliki soal aktif.');const {data,error}=await SB.rpc('start_tka_token_attempt',{p_token:TKA_PENDING_TOKEN,p_name:name,p_school:school});if(error)throw error;if(!data?.attempt_id)throw new Error('Sesi tryout gagal dibuat.');TKA_ACTIVE_SESSION={...data,title:t.title,minutes:isTkaSdn01Gondang(t)?75:(Number(data.minutes||t.minutes)||60),questions,participantName:name,school,answers:{},startedAt:data.started_at?new Date(data.started_at).getTime():Date.now()};TKA_PENDING_TOKEN=null;TKA_PENDING_TRYOUT=null;viewTkaRun();}
+    try{await fullscreenPromise;if(!document.fullscreenElement)throw new Error('Fullscreen tidak berhasil diaktifkan. Izinkan mode fullscreen, lalu tekan Mulai tryout kembali.');btn.textContent='Menyiapkan tryout…';const questions=await loadTkaQuestions(String(t.id));if(!questions.length)throw new Error('Tryout belum memiliki soal aktif.');const {data,error}=await SB.rpc('start_tka_token_attempt',{p_token:TKA_PENDING_TOKEN,p_name:name,p_school:school});if(error)throw error;if(!data?.attempt_id)throw new Error('Sesi tryout gagal dibuat.');TKA_ACTIVE_SESSION={...data,tryout_id:String(t.id),title:t.title,minutes:isTkaSdn01Gondang(t)?75:(Number(data.minutes||t.minutes)||60),questions,participantName:name,school,answers:{},startedAt:data.started_at?new Date(data.started_at).getTime():Date.now()};try{localStorage.setItem(TKA_ACTIVE_STORAGE_KEY,JSON.stringify({attemptId:data.attempt_id,tryoutId:String(t.id),startedAt:TKA_ACTIVE_SESSION.startedAt,title:t.title,minutes:TKA_ACTIVE_SESSION.minutes,answers:{}}));}catch(storageErr){console.warn('[TKA local draft]',storageErr)}TKA_PENDING_TOKEN=null;TKA_PENDING_TRYOUT=null;viewTkaRun();}
     catch(err){if(document.fullscreenElement&&document.exitFullscreen){try{await document.exitFullscreen()}catch(_){}}tkaMessage(String(err.message||'').includes('Token')||String(err.message||'').includes('Tryout')||String(err.message||'').includes('fullscreen')?err.message:'Tryout tidak dapat dimulai. Periksa koneksi lalu coba lagi.',true);btn.disabled=false;btn.textContent='Mulai tryout';}
   };
 }
@@ -3708,7 +3753,7 @@ function viewTkaRun(){
         <div class="tka-exam-meta"><div><h1>${esc(s.title||'Tryout TKA')}</h1></div><span class="chip y" id="tkaProgressText">Soal 1 dari ${questions.length}</span></div>
         <div class="tka-exam-progress"><i id="tkaProgressBar" style="width:${100/questions.length}%"></i></div>
         <div id="tkaQuestionHost"></div>
-        <div class="tka-run-message" id="tkaRunMessage" role="status"></div>
+        <div class="tka-run-message" id="tkaRunMessage" role="status"></div><div class="muted small" id="tkaSaveStatus" aria-live="polite">Jawaban tersimpan di perangkat setelah dipilih.</div>
       </main>
       <aside class="tka-exam-panel" id="tkaExamPanel">
         <div class="tka-panel-title"><div><h2>Navigasi soal</h2><span id="tkaPanelCount">0 dari ${questions.length} dijawab</span></div><button type="button" class="tka-mobile-nav-close" id="tkaMobileNavClose">Tutup</button></div>
@@ -3726,6 +3771,38 @@ function viewTkaRun(){
   const host=document.querySelector('#tkaQuestionHost');
   const numberGrid=document.querySelector('#tkaNumberGrid');
   const hasTkaAnswer=q=>{const v=s.answers[q.id];return Array.isArray(v)?v.length>0:v!==undefined&&v!==null&&v!==''};const answeredCount=()=>questions.filter(hasTkaAnswer).length;
+  let autosaveTimer=null,autosaveInFlight=null,answerRevision=0,savedRevision=0;
+  const saveStatus=(message,isError=false)=>{const el=document.querySelector('#tkaSaveStatus');if(el){el.textContent=message;el.style.color=isError?'#b42318':'inherit';}};
+  const persistLocalDraft=()=>{try{localStorage.setItem(TKA_ACTIVE_STORAGE_KEY,JSON.stringify({attemptId:s.attempt_id,tryoutId:String(s.tryout_id||''),startedAt:s.startedAt,title:s.title,minutes:s.minutes,answers:s.answers||{}}));}catch(err){console.warn('[TKA local draft]',err)}};
+  const flushTkaAutosave=async()=>{
+    if(autosaveTimer){clearTimeout(autosaveTimer);autosaveTimer=null;}
+    while(savedRevision<answerRevision){
+      if(!autosaveInFlight){
+        const revisionToSave=answerRevision;
+        const payload=normalizeTkaAnswersForRpc(s.answers);
+        saveStatus('Menyimpan jawaban…');
+        autosaveInFlight=(async()=>{
+          const {data,error}=await SB.rpc('save_tka_token_answers',{p_attempt_id:s.attempt_id,p_answers:payload});
+          if(error)throw error;
+          savedRevision=Math.max(savedRevision,revisionToSave);
+          saveStatus(savedRevision===answerRevision?'Semua jawaban tersimpan di server.':'Menyinkronkan perubahan terbaru…');
+          return data;
+        })().finally(()=>{autosaveInFlight=null});
+      }
+      await autosaveInFlight;
+    }
+    persistLocalDraft();
+    return true;
+  };
+  const scheduleTkaAutosave=()=>{
+    if(s.submitting||s.finished)return;
+    answerRevision++;
+    persistLocalDraft();
+    saveStatus('Tersimpan di perangkat · menunggu sinkronisasi');
+    if(autosaveTimer)clearTimeout(autosaveTimer);
+    autosaveTimer=setTimeout(()=>flushTkaAutosave().catch(err=>{saveStatus('Gagal menyimpan ke server: '+(err.message||'periksa koneksi'),true);console.error('[TKA autosave]',err)}),450);
+  };
+  if(s.recoveredLocalDraft){scheduleTkaAutosave();s.recoveredLocalDraft=false;}
   const renderQuestion=()=>{
     const i=s.currentIndex,q=questions[i],choices=Array.isArray(q.options)?q.options:[];
     const selected=s.answers[q.id];
@@ -3742,6 +3819,7 @@ function viewTkaRun(){
       if(q.type==='multiple_choice'){const selectedNow=Array.isArray(s.answers[q.id])?[...s.answers[q.id]]:[];const v=Number(input.value),at=selectedNow.indexOf(v);if(input.checked&&at<0)selectedNow.push(v);if(!input.checked&&at>=0)selectedNow.splice(at,1);if(selectedNow.length)s.answers[q.id]=selectedNow.sort((a,b)=>a-b);else delete s.answers[q.id];}
       else s.answers[q.id]=input.value;
       host.querySelectorAll('.tka-option').forEach((el,j)=>{const on=q.type==='multiple_choice'?(Array.isArray(s.answers[q.id])&&s.answers[q.id].includes(j)):String(s.answers[q.id])===String(j);el.classList.toggle('selected',on)});
+      scheduleTkaAutosave();
       syncNavigation();
     }));
     document.querySelector('#tkaMarkBtn').onclick=()=>{
@@ -3775,9 +3853,10 @@ function viewTkaRun(){
     removeExamGuards();
     const blocker=document.createElement('div');blocker.className='tka-exam-overlay';blocker.innerHTML=`<section class="tka-confirm-card"><h3>Tryout dihentikan</h3><p>${reason==='tab'?'Halaman tryout ditinggalkan atau berpindah tab.':'Mode fullscreen ditutup sebelum tryout selesai.'} Jawaban yang sudah tercatat sedang dikirim. Sesi ini tidak dapat dilanjutkan.</p><p class="muted small" id="tkaViolationStatus">Mengunci pengerjaan…</p></section>`;document.body.appendChild(blocker);
     try{
+      await flushTkaAutosave();
       const {data,error}=await SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:normalizeTkaAnswersForRpc(s.answers)});
       if(error)throw error;
-      s.finished=true;TKA_ACTIVE_SESSION=null;
+      s.finished=true;TKA_ACTIVE_SESSION=null;try{localStorage.removeItem(TKA_ACTIVE_STORAGE_KEY)}catch(_){}
       blocker.remove();
       viewTkaResult(data,s.title,questions.length,{violation:true,reason});
     }catch(err){
@@ -3810,9 +3889,10 @@ function viewTkaRun(){
       const btn=document.querySelector('#tkaSubmitBtn');if(btn){btn.disabled=true;btn.textContent='Mengumpulkan…';}
       if(TKA_TIMER_INTERVAL)clearInterval(TKA_TIMER_INTERVAL);
       try{
+        await flushTkaAutosave();
         const {data,error}=await SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:normalizeTkaAnswersForRpc(s.answers)});
         if(error)throw error;
-        removeExamGuards();s.finished=true;TKA_ACTIVE_SESSION=null;if(document.fullscreenElement&&document.exitFullscreen){try{await document.exitFullscreen()}catch(_){}}viewTkaResult(data,s.title,questions.length);
+        removeExamGuards();s.finished=true;TKA_ACTIVE_SESSION=null;try{localStorage.removeItem(TKA_ACTIVE_STORAGE_KEY)}catch(_){}if(document.fullscreenElement&&document.exitFullscreen){try{await document.exitFullscreen()}catch(_){}}viewTkaResult(data,s.title,questions.length);
       }catch(err){
         s.submitting=false;
         const m=document.querySelector('#tkaRunMessage');if(m)m.textContent=err.message||'Gagal mengumpulkan jawaban. Coba lagi.';
@@ -3838,10 +3918,10 @@ function viewTkaRun(){
       if(TKA_TIMER_INTERVAL)clearInterval(TKA_TIMER_INTERVAL);
       s.submitting=true;
       const m=document.querySelector('#tkaRunMessage');if(m)m.textContent='Waktu habis. Jawaban sedang dikumpulkan otomatis…';
-      SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:normalizeTkaAnswersForRpc(s.answers)}).then(async ({data,error})=>{
+      flushTkaAutosave().then(()=>SB.rpc('submit_tka_token_attempt',{p_attempt_id:s.attempt_id,p_answers:normalizeTkaAnswersForRpc(s.answers)})).then(async ({data,error})=>{
         if(error){s.submitting=false;if(m)m.textContent=(error.message||'Gagal mengumpulkan jawaban otomatis.')+' Kamu dapat mencoba mengumpulkan kembali.';const retry=document.querySelector('#tkaSubmitBtn');if(retry){retry.disabled=false;retry.textContent='Coba kumpulkan lagi';}return;}
-        removeExamGuards();s.finished=true;TKA_ACTIVE_SESSION=null;if(document.fullscreenElement&&document.exitFullscreen){try{await document.exitFullscreen()}catch(_){}}viewTkaResult(data,s.title,questions.length);
-      });
+        removeExamGuards();s.finished=true;TKA_ACTIVE_SESSION=null;try{localStorage.removeItem(TKA_ACTIVE_STORAGE_KEY)}catch(_){}if(document.fullscreenElement&&document.exitFullscreen){try{await document.exitFullscreen()}catch(_){}}viewTkaResult(data,s.title,questions.length);
+      }).catch(err=>{s.submitting=false;if(m)m.textContent='Penyimpanan jawaban terakhir gagal: '+(err.message||'periksa koneksi')+'. Coba kumpulkan kembali.';const retry=document.querySelector('#tkaSubmitBtn');if(retry){retry.disabled=false;retry.textContent='Coba kumpulkan lagi';}});
     }
   };
   updateTkaTimer();TKA_TIMER_INTERVAL=setInterval(updateTkaTimer,1000);

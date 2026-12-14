@@ -78,3 +78,10 @@ NODE
 - End-to-end Supabase/browser verification.
 
 These are intentionally reported as incomplete rather than marked done without access to the missing SQL/database evidence.
+
+
+---
+
+## Superseding implementation (14 December 2026)
+
+The follow-up release adds `20261214_tka_scoring_autosave_fix.sql`, `20261214_tka_irt_calibration_schema.sql`, autosave/recovery wiring, and the updated admin answer breakdown. See `COGNERA-IRT-IMPLEMENTATION-REPORT.md` and `DEPLOYMENT-GUIDE-TKA-SCORING.md` for the current release status. The new SQL has not been executed against the live Supabase project in this workspace. IRT remains not calibrated.
