@@ -3936,11 +3936,20 @@ function viewTkaResult(result,title,count,meta={}){
   const irtStatus=String(result?.irt_status||'not_calibrated');
   const hasIrt=irtStatus==='calibrated'&&result?.irt_score!==null&&result?.irt_score!==undefined&&Number.isFinite(Number(result.irt_score));
   const score=result?.score!==null&&result?.score!==undefined&&Number.isFinite(Number(result.score))?Number(result.score):null;
-  const scoreLabel=hasIrt?'Nilai IRT':'Skor sementara';
+  const scoreLabel='Nilai IRT';
   const scoreValue=hasIrt?Number(result.irt_score):score;
+  const encouragement=scoreValue===null?'':scoreValue>=95
+    ?'Luar biasa! Capaianmu sangat tinggi. Pertahankan konsistensi dan terus kembangkan kemampuanmu.'
+    :scoreValue>=90
+      ?'Sangat baik! Pemahamanmu sudah kuat. Terus berlatih agar hasilnya semakin maksimal.'
+      :scoreValue>=75
+        ?'Hasil yang bagus! Terus latih konsistensi dan tingkatkan pemahaman pada materi yang belum dikuasai.'
+        :scoreValue>=60
+          ?'Kamu sudah membuat kemajuan. Tetap semangat dan perkuat materi yang masih terasa sulit.'
+          :'Jangan berkecil hati. Setiap latihan adalah kesempatan untuk berkembang. Pelajari kembali soal yang belum tepat dan coba lagi.';
   const stat=(value,label)=>`<div class="card"><b>${value===null?'—':value}</b><div class="muted">${label}</div></div>`;
-  const resultDetails=expired?'<p class="muted">Hasil akhir belum tersedia.</p>':`<div class="muted small">${scoreLabel}</div><div style="font-size:58px;font-weight:900;margin:22px 0">${scoreValue===null?'—':scoreValue.toFixed(2)}</div><div class="muted small">${hasIrt?'Estimasi kemampuan telah dikalibrasi dengan IRT.':'IRT belum tersedia/terkalibrasi. Nilai yang ditampilkan merupakan skor sementara dari sistem penilaian server.'}</div><div class="grid g2 mt16">${stat(correct,'Jawaban benar')}${stat(wrong,'Jawaban salah')}${stat(blank,'Jawaban kosong')}${stat(questionCount,'Total soal')}</div>`;
-  mount(shell('tryout',`<section class="card" style="max-width:650px;margin:32px auto;text-align:center"><span class="chip y">${violation?'SESI DIHENTIKAN':expired?'WAKTU HABIS':'TRYOUT SELESAI'}</span><h1 class="mt12">${esc(title||'Tryout TKA')}</h1><div class="muted">${violation?'Pengerjaan dihentikan karena terdeteksi keluar dari mode ujian. Sesi ini telah dikumpulkan dan tidak dapat dilanjutkan.':expired?'Waktu pengerjaan habis sebelum jawaban berhasil dikumpulkan.':'Hasil pengerjaan berhasil disimpan.'}</div>${resultDetails}<p class="muted small mt16">${violation?'Hubungi pengawas atau penyelenggara tryout jika penghentian terjadi karena kesalahan teknis.':'Status penilaian: '+(hasIrt?'IRT terkalibrasi':'IRT belum terkalibrasi')+'. Simpan hasil ini untuk dokumentasi.'}</p><a class="btn btn-yellow" href="#/tryout">Kembali ke daftar tryout</a></section>`));
+  const resultDetails=expired?'<p class="muted">Hasil akhir belum tersedia.</p>':`<div class="muted small">${scoreLabel}</div><div style="font-size:58px;font-weight:900;margin:22px 0">${scoreValue===null?'—':scoreValue.toFixed(2)}</div>${encouragement?`<p class="muted mt12" style="line-height:1.65">${encouragement}</p>`:''}<div class="grid g2 mt16">${stat(correct,'Jawaban benar')}${stat(wrong,'Jawaban salah')}${stat(blank,'Jawaban kosong')}${stat(questionCount,'Total soal')}</div>`;
+  mount(shell('tryout',`<section class="card" style="max-width:650px;margin:32px auto;text-align:center"><span class="chip y">${violation?'SESI DIHENTIKAN':expired?'WAKTU HABIS':'TRYOUT SELESAI'}</span><h1 class="mt12">${esc(title||'Tryout TKA')}</h1><div class="muted">${violation?'Pengerjaan dihentikan karena terdeteksi keluar dari mode ujian. Sesi ini telah dikumpulkan dan tidak dapat dilanjutkan.':expired?'Waktu pengerjaan habis sebelum jawaban berhasil dikumpulkan.':'Hasil pengerjaan berhasil disimpan.'}</div>${resultDetails}${violation?'<p class="muted small mt16">Hubungi pengawas atau penyelenggara tryout jika penghentian terjadi karena kesalahan teknis.</p>':''}<a class="btn btn-yellow" href="#/tryout">Kembali ke daftar tryout</a></section>`));
 }
 
 /* ===== ROUTER ===== */
