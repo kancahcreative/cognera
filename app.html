@@ -3753,7 +3753,7 @@ function viewTkaRun(){
         <div class="tka-exam-meta"><div><h1>${esc(s.title||'Tryout TKA')}</h1></div><span class="chip y" id="tkaProgressText">Soal 1 dari ${questions.length}</span></div>
         <div class="tka-exam-progress"><i id="tkaProgressBar" style="width:${100/questions.length}%"></i></div>
         <div id="tkaQuestionHost"></div>
-        <div class="tka-run-message" id="tkaRunMessage" role="status"></div><div class="muted small" id="tkaSaveStatus" aria-live="polite">Jawaban tersimpan di perangkat setelah dipilih.</div>
+        <div class="tka-run-message" id="tkaRunMessage" role="status"></div>
       </main>
       <aside class="tka-exam-panel" id="tkaExamPanel">
         <div class="tka-panel-title"><div><h2>Navigasi soal</h2><span id="tkaPanelCount">0 dari ${questions.length} dijawab</span></div><button type="button" class="tka-mobile-nav-close" id="tkaMobileNavClose">Tutup</button></div>
@@ -3772,7 +3772,7 @@ function viewTkaRun(){
   const numberGrid=document.querySelector('#tkaNumberGrid');
   const hasTkaAnswer=q=>{const v=s.answers[q.id];return Array.isArray(v)?v.length>0:v!==undefined&&v!==null&&v!==''};const answeredCount=()=>questions.filter(hasTkaAnswer).length;
   let autosaveTimer=null,autosaveInFlight=null,answerRevision=0,savedRevision=0;
-  const saveStatus=(message,isError=false)=>{const el=document.querySelector('#tkaSaveStatus');if(el){el.textContent=message;el.style.color=isError?'#b42318':'inherit';}};
+  const saveStatus=()=>{}; // Autosave berjalan tanpa notifikasi visual setelah pilihan jawaban.
   const persistLocalDraft=()=>{try{localStorage.setItem(TKA_ACTIVE_STORAGE_KEY,JSON.stringify({attemptId:s.attempt_id,tryoutId:String(s.tryout_id||''),startedAt:s.startedAt,title:s.title,minutes:s.minutes,answers:s.answers||{}}));}catch(err){console.warn('[TKA local draft]',err)}};
   const flushTkaAutosave=async()=>{
     if(autosaveTimer){clearTimeout(autosaveTimer);autosaveTimer=null;}
