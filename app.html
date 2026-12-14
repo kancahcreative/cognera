@@ -3785,7 +3785,7 @@ function viewTkaRun(){
           const {data,error}=await SB.rpc('save_tka_token_answers',{p_attempt_id:s.attempt_id,p_answers:payload});
           if(error)throw error;
           savedRevision=Math.max(savedRevision,revisionToSave);
-          saveStatus(savedRevision===answerRevision?'Semua jawaban tersimpan di server.':'Menyinkronkan perubahan terbaru…');
+          saveStatus(savedRevision===answerRevision?'':'Menyinkronkan perubahan terbaru…');
           return data;
         })().finally(()=>{autosaveInFlight=null});
       }
@@ -3949,7 +3949,7 @@ function viewTkaResult(result,title,count,meta={}){
           :'Jangan berkecil hati. Setiap latihan adalah kesempatan untuk berkembang. Pelajari kembali soal yang belum tepat dan coba lagi.';
   const stat=(value,label)=>`<div class="card"><b>${value===null?'—':value}</b><div class="muted">${label}</div></div>`;
   const resultDetails=expired?'<p class="muted">Hasil akhir belum tersedia.</p>':`<div class="muted small">${scoreLabel}</div><div style="font-size:58px;font-weight:900;margin:22px 0">${scoreValue===null?'—':scoreValue.toFixed(2)}</div>${encouragement?`<p class="muted mt12" style="line-height:1.65">${encouragement}</p>`:''}<div class="grid g2 mt16">${stat(correct,'Jawaban benar')}${stat(wrong,'Jawaban salah')}${stat(blank,'Jawaban kosong')}${stat(questionCount,'Total soal')}</div>`;
-  mount(shell('tryout',`<section class="card" style="max-width:650px;margin:32px auto;text-align:center"><span class="chip y">${violation?'SESI DIHENTIKAN':expired?'WAKTU HABIS':'TRYOUT SELESAI'}</span><h1 class="mt12">${esc(title||'Tryout TKA')}</h1><div class="muted">${violation?'Pengerjaan dihentikan karena terdeteksi keluar dari mode ujian. Sesi ini telah dikumpulkan dan tidak dapat dilanjutkan.':expired?'Waktu pengerjaan habis sebelum jawaban berhasil dikumpulkan.':'Hasil pengerjaan berhasil disimpan.'}</div>${resultDetails}${violation?'<p class="muted small mt16">Hubungi pengawas atau penyelenggara tryout jika penghentian terjadi karena kesalahan teknis.</p>':''}<a class="btn btn-yellow" href="#/tryout">Kembali ke daftar tryout</a></section>`));
+  mount(shell('tryout',`<section class="card" style="max-width:650px;margin:32px auto;text-align:center"><span class="chip y">${violation?'SESI DIHENTIKAN':expired?'WAKTU HABIS':'TRYOUT SELESAI'}</span><h1 class="mt12">${esc(title||'Tryout TKA')}</h1><div class="muted">${violation?'Pengerjaan dihentikan karena terdeteksi keluar dari mode ujian. Sesi ini telah dikumpulkan dan tidak dapat dilanjutkan.':expired?'Waktu pengerjaan habis sebelum jawaban berhasil dikumpulkan.':'Hasil pengerjaan berhasil disimpan.'}</div>${resultDetails}${violation?'<p class="muted small mt16">Hubungi pengawas atau penyelenggara tryout jika penghentian terjadi karena kesalahan teknis.</p>':''}<a class="btn btn-yellow" style="display:inline-flex;margin-top:24px" href="#/tryout">Kembali ke daftar tryout</a></section>`));
 }
 
 /* ===== ROUTER ===== */
